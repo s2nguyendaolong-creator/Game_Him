@@ -118,6 +118,45 @@ export const FARM_ANIMALS: AnimalUI[] = [
   },
 ];
 
+export interface CraftRecipeUI {
+  id: string;
+  name: string;
+  emoji: string;
+  baseSellPrice: number;
+  ingredients: { produceId: string; qty: number }[];
+}
+
+export const FARM_CRAFT_RECIPES: CraftRecipeUI[] = [
+  {
+    id: 'butter_bread',
+    name: 'Bánh Mì Bơ Sữa Thủ Công',
+    emoji: '🍞',
+    baseSellPrice: 280000,
+    ingredients: [
+      { produceId: 'wheat', qty: 2 },
+      { produceId: 'milk', qty: 1 },
+    ],
+  },
+  {
+    id: 'strawberry_cake',
+    name: 'Bánh Kem Dâu Tây Đà Lạt',
+    emoji: '🍰',
+    baseSellPrice: 540000,
+    ingredients: [
+      { produceId: 'strawberry', qty: 2 },
+      { produceId: 'egg', qty: 1 },
+      { produceId: 'milk', qty: 1 },
+    ],
+  },
+  {
+    id: 'handknit_scarf',
+    name: 'Khăn Len Cừu Đan Tay VIP',
+    emoji: '🧣',
+    baseSellPrice: 580000,
+    ingredients: [{ produceId: 'wool', qty: 2 }],
+  },
+];
+
 export const PRODUCE_UI_MAP: Record<string, { name: string; emoji: string; baseSellPrice: number }> = {
   ...Object.fromEntries(
     FARM_CROPS.map((c) => [c.id, { name: c.name, emoji: c.emoji, baseSellPrice: c.baseSellPrice }])
@@ -126,6 +165,12 @@ export const PRODUCE_UI_MAP: Record<string, { name: string; emoji: string; baseS
     FARM_ANIMALS.map((a) => [
       a.produceId,
       { name: a.produceName, emoji: a.produceEmoji, baseSellPrice: a.baseSellPrice },
+    ])
+  ),
+  ...Object.fromEntries(
+    FARM_CRAFT_RECIPES.map((r) => [
+      r.id,
+      { name: r.name, emoji: r.emoji, baseSellPrice: r.baseSellPrice },
     ])
   ),
 };

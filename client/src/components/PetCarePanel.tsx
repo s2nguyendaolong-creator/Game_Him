@@ -2,6 +2,13 @@ import React, { useState } from 'react';
 import { AlertTriangle, HeartHandshake, ShieldCheck, Sparkles, Stethoscope } from 'lucide-react';
 import type { CharacterRole, PetHealthStatus, PetId, RoomState } from '../../../shared/types';
 import { PET_CARE_ITEMS } from '../data/petItems';
+import {
+  loadPetAccessories,
+  PET_ACCESSORIES,
+  setPetAccessory,
+  type PetAccessoryId,
+} from '../services/petAccessories';
+import { sound } from '../services/sound';
 import { HimCorgiSprite, XiPoodleSprite } from './ChibiSprites';
 
 interface PetCarePanelProps {
@@ -55,6 +62,7 @@ export const PetCarePanel: React.FC<PetCarePanelProps> = ({
   const [selectedPet, setSelectedPet] = useState<PetId>('him');
   const [category, setCategory] = useState<'food' | 'toy' | 'spa'>('food');
   const [payFrom, setPayFrom] = useState<'shared' | 'wallet'>('shared');
+  const [petAcc, setPetAcc] = useState<Record<PetId, PetAccessoryId>>(() => loadPetAccessories());
 
   const pet = room.pets[selectedPet];
   const badge = STATUS_BADGE[pet.healthStatus];
@@ -234,6 +242,36 @@ export const PetCarePanel: React.FC<PetCarePanelProps> = ({
               </button>
             </div>
           ))}
+        </div>
+      </div>
+
+      {/* Tủ Phụ Kiện Thời Trang cho Hĩm & Xí */}
+      <div className="bg-[#fffaf2] rounded-3xl p-3 border-2 border-[#e4cfba] space-y-2">
+        <div className="text-xs font-black text-[#5c4538]">
+          🎀 Phụ kiện đeo cho {pet.name} (hiển thị ngay ở Phòng khách):
+        </div>
+        <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+          {PET_ACCESSORIES.map((acc) => {
+            const active = petAcc[pet.id] === acc.id;
+            return (
+              <button
+                key={acc.id}
+                type="button"
+                onClick={() => {
+                  sound.playPop();
+                  setPetAcc(setPetAccessory(pet.id, acc.id));
+                }}
+                className={`px-2.5 py-1.5 rounded-2xl border-2 text-[10.5px] font-black shrink-0 flex items-center gap-1 transition active:scale-95 ${
+                  active
+                    ? 'bg-rose-50 border-rose-400 text-rose-800 shadow-xs'
+                    : 'bg-white border-[#ead9c6] text-[#6b5244]'
+                }`}
+              >
+                <span>{acc.emoji}</span>
+                <span>{acc.name}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 

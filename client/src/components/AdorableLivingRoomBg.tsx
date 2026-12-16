@@ -1,21 +1,29 @@
 import React from 'react';
+import type { TimeOfDay } from '../utils/timeOfDay';
 
 interface AdorableLivingRoomBgProps {
   houseLevel: number;
+  timeOfDay?: TimeOfDay;
 }
 
 /**
  * Phối cảnh Toàn Cảnh Rộng (980x560) phong cách Adorable Home
+ * - Hỗ trợ Chu kỳ Ngày / Chiều Hoàng Hôn / Tối (đèn vàng ấm tự động bật khi trời tối!)
  * - Trung tâm (Level 1): Phòng khách rộng rãi, cửa sổ ban công nắng, sofa sage, bàn trà, thảm tròn & góc Hĩm Xí
  * - Cánh Phải (Level 2): Khu Bếp & Bàn Ăn Pastel (mở bằng 500k Quỹ chung)
  * - Cánh Trái (Level 3): Góc Sân Chơi & Pet Spa cho Hĩm Xí (mở bằng 1.2tr Quỹ chung)
  * - Nâng cấp Toàn Nhà (Level 4): Dây đèn cổ tích, vườn ban công & xích đu mây (mở bằng 2.5tr Quỹ chung)
  */
-export const AdorableLivingRoomBg: React.FC<AdorableLivingRoomBgProps> = ({ houseLevel }) => {
+export const AdorableLivingRoomBg: React.FC<AdorableLivingRoomBgProps> = ({
+  houseLevel,
+  timeOfDay = 'morning',
+}) => {
   const stroke = '#7c6254';
   const hasKitchen = houseLevel >= 2;
   const hasPetZone = houseLevel >= 3;
   const hasGardenUpgrade = houseLevel >= 4;
+  const isNight = timeOfDay === 'night';
+  const isSunset = timeOfDay === 'sunset';
 
   return (
     <svg
@@ -25,17 +33,49 @@ export const AdorableLivingRoomBg: React.FC<AdorableLivingRoomBgProps> = ({ hous
     >
       <defs>
         <linearGradient id="ahw-wall" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#fff9ef" />
-          <stop offset="100%" stopColor="#f5e6d1" />
+          <stop offset="0%" stopColor={isNight ? '#efe3d2' : isSunset ? '#fff3e2' : '#fff9ef'} />
+          <stop offset="100%" stopColor={isNight ? '#e0ceb8' : isSunset ? '#f5dcc2' : '#f5e6d1'} />
         </linearGradient>
         <linearGradient id="ahw-floor" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#edd0aa" />
-          <stop offset="100%" stopColor="#dfba8e" />
+          <stop offset="0%" stopColor={isNight ? '#d9bc97' : isSunset ? '#edc49b' : '#edd0aa'} />
+          <stop offset="100%" stopColor={isNight ? '#c8a378' : isSunset ? '#ddad80' : '#dfba8e'} />
+        </linearGradient>
+        <linearGradient id="ahw-sky" x1="0" y1="0" x2="0" y2="1">
+          {isNight ? (
+            <>
+              <stop offset="0%" stopColor="#1d2850" />
+              <stop offset="100%" stopColor="#3c4c85" />
+            </>
+          ) : isSunset ? (
+            <>
+              <stop offset="0%" stopColor="#f59e8b" />
+              <stop offset="55%" stopColor="#fcd39d" />
+              <stop offset="100%" stopColor="#fde6b8" />
+            </>
+          ) : (
+            <>
+              <stop offset="0%" stopColor="#b8e7fb" />
+              <stop offset="100%" stopColor="#e2f6ff" />
+            </>
+          )}
         </linearGradient>
         <linearGradient id="ahw-sun" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#fff7cc" stopOpacity="0.48" />
-          <stop offset="100%" stopColor="#fff7cc" stopOpacity="0" />
+          <stop
+            offset="0%"
+            stopColor={isNight ? '#c7d2fe' : isSunset ? '#fb923c' : '#fff7cc'}
+            stopOpacity={isNight ? 0.22 : isSunset ? 0.42 : 0.48}
+          />
+          <stop
+            offset="100%"
+            stopColor={isNight ? '#c7d2fe' : isSunset ? '#fda4af' : '#fff7cc'}
+            stopOpacity="0"
+          />
         </linearGradient>
+        <radialGradient id="ahw-lamp-glow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#fef08a" stopOpacity={isNight ? 0.72 : 0.32} />
+          <stop offset="55%" stopColor="#fde68a" stopOpacity={isNight ? 0.28 : 0.1} />
+          <stop offset="100%" stopColor="#fde68a" stopOpacity="0" />
+        </radialGradient>
         <pattern id="ahw-blueprint" width="24" height="24" patternUnits="userSpaceOnUse">
           <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#c5ad96" strokeWidth="1" strokeDasharray="3 3" opacity="0.55" />
         </pattern>
@@ -70,15 +110,43 @@ export const AdorableLivingRoomBg: React.FC<AdorableLivingRoomBgProps> = ({ hous
       {/* KHU TRUNG TÂM (x: 270..710) — PHÒNG KHÁCH KHỞI ĐẦU (LEVEL 1)            */}
       {/* ======================================================================= */}
       <g>
-        {/* Cửa sổ ban công lớn nhìn ra vườn nắng */}
+        {/* Cửa sổ ban công lớn nhìn ra vườn nắng / hoàng hôn / đêm sao */}
         <rect x="330" y="64" width="166" height="142" rx="10" fill="#fffaf0" stroke={stroke} strokeWidth="2.4" />
-        <rect x="339" y="73" width="148" height="124" rx="6" fill="#d0eff8" stroke={stroke} strokeWidth="1.5" />
-        {/* Mây & vườn cây ngoài cửa sổ */}
-        <ellipse cx="378" cy="108" rx="22" ry="9" fill="#ffffff" opacity="0.88" />
-        <ellipse cx="445" cy="96" rx="18" ry="8" fill="#ffffff" opacity="0.82" />
-        <circle cx="464" cy="92" r="10" fill="#fef08a" opacity="0.9" />
-        <path d="M339,197 L339,165 Q375,142 414,158 Q450,136 487,154 L487,197 Z" fill="#a8d5a2" />
-        <path d="M339,197 L339,178 Q382,162 426,174 Q462,158 487,170 L487,197 Z" fill="#88bf83" />
+        <rect x="339" y="73" width="148" height="124" rx="6" fill="url(#ahw-sky)" stroke={stroke} strokeWidth="1.5" />
+        {/* Mây, Mặt trời / Trăng sao & vườn cây ngoài cửa sổ */}
+        {isNight ? (
+          <g>
+            {/* Trăng lưỡi liềm & sao lấp lánh */}
+            <circle cx="458" cy="96" r="11" fill="#fef9c3" />
+            <circle cx="463" cy="92" r="9" fill="#23305e" />
+            <circle cx="362" cy="92" r="1.8" fill="#fef9c3" opacity="0.95" />
+            <circle cx="386" cy="84" r="1.4" fill="#ffffff" opacity="0.85" />
+            <circle cx="424" cy="90" r="1.8" fill="#fef08a" opacity="0.9" />
+            <circle cx="352" cy="116" r="1.2" fill="#ffffff" opacity="0.8" />
+            <circle cx="436" cy="112" r="1.4" fill="#fef9c3" opacity="0.8" />
+            <circle cx="402" cy="108" r="1.1" fill="#ffffff" opacity="0.7" />
+          </g>
+        ) : (
+          <g>
+            <ellipse cx="378" cy="108" rx="22" ry="9" fill={isSunset ? '#ffe4d6' : '#ffffff'} opacity="0.88" />
+            <ellipse cx="445" cy="96" rx="18" ry="8" fill={isSunset ? '#ffd6c2' : '#ffffff'} opacity="0.82" />
+            <circle
+              cx={isSunset ? 454 : 464}
+              cy={isSunset ? 124 : 92}
+              r={isSunset ? 13 : 10}
+              fill={isSunset ? '#fdba74' : '#fef08a'}
+              opacity="0.95"
+            />
+          </g>
+        )}
+        <path
+          d="M339,197 L339,165 Q375,142 414,158 Q450,136 487,154 L487,197 Z"
+          fill={isNight ? '#3f5f60' : isSunset ? '#9ab67c' : '#a8d5a2'}
+        />
+        <path
+          d="M339,197 L339,178 Q382,162 426,174 Q462,158 487,170 L487,197 Z"
+          fill={isNight ? '#2e494d' : isSunset ? '#7c9c64' : '#88bf83'}
+        />
         {/* Khung chia kính */}
         <line x1="413" y1="73" x2="413" y2="197" stroke="#fffaf0" strokeWidth="4.5" />
         <line x1="413" y1="73" x2="413" y2="197" stroke={stroke} strokeWidth="1.4" />
@@ -154,10 +222,18 @@ export const AdorableLivingRoomBg: React.FC<AdorableLivingRoomBgProps> = ({ hous
         <ellipse cx="318" cy="382" rx="13" ry="6" fill="#9bc4cb" stroke={stroke} strokeWidth="1.5" />
         <ellipse cx="352" cy="388" rx="13" ry="6" fill="#f4bfc7" stroke={stroke} strokeWidth="1.5" />
 
-        {/* Đèn cây đứng ấm áp */}
+        {/* Đèn cây đứng ấm áp — tự động tỏa sáng vàng dịu khi hoàng hôn / buổi tối */}
+        {(isNight || isSunset) && (
+          <circle cx="662" cy="196" r={isNight ? 96 : 64} fill="url(#ahw-lamp-glow)" />
+        )}
         <ellipse cx="662" cy="284" rx="15" ry="6" fill="#b89572" opacity="0.4" />
         <line x1="662" y1="282" x2="662" y2="196" stroke="#9b785d" strokeWidth="4" strokeLinecap="round" />
-        <path d="M644,200 L653,172 L671,172 L680,200 Q662,206 644,200 Z" fill="#fff3c4" stroke={stroke} strokeWidth="1.8" />
+        <path
+          d="M644,200 L653,172 L671,172 L680,200 Q662,206 644,200 Z"
+          fill={isNight ? '#fef08a' : '#fff3c4'}
+          stroke={stroke}
+          strokeWidth="1.8"
+        />
       </g>
 
       {/* ======================================================================= */}
@@ -179,6 +255,12 @@ export const AdorableLivingRoomBg: React.FC<AdorableLivingRoomBgProps> = ({ hous
           {/* Ấm đun & lọ gia vị dễ thương */}
           <circle cx="848" cy="160" r="10" fill="#f4bfc7" stroke={stroke} strokeWidth="1.5" />
           <rect x="884" y="152" width="28" height="18" rx="4" fill="#fae09e" stroke={stroke} strokeWidth="1.5" />
+          {/* Đèn thả trần khu bếp */}
+          <line x1="835" y1="0" x2="835" y2="54" stroke={stroke} strokeWidth="2" />
+          {(isNight || isSunset) && (
+            <circle cx="835" cy="72" r={isNight ? 88 : 54} fill="url(#ahw-lamp-glow)" />
+          )}
+          <path d="M816,66 Q835,44 854,66 Z" fill={isNight ? '#fef08a' : '#fae09e'} stroke={stroke} strokeWidth="1.8" />
           {/* Bàn ăn 2 người dễ thương phía trước bếp */}
           <ellipse cx="835" cy="378" rx="64" ry="26" fill="#c2a17f" opacity="0.35" />
           <rect x="780" y="340" width="110" height="46" rx="14" fill="#f2d2ad" stroke={stroke} strokeWidth="2" />
@@ -228,11 +310,32 @@ export const AdorableLivingRoomBg: React.FC<AdorableLivingRoomBgProps> = ({ hous
           <path d="M20,34 Q245,86 490,34 Q735,86 960,34" stroke="#9b785d" strokeWidth="2" fill="none" />
           {[90, 175, 260, 345, 430, 550, 635, 720, 805, 890].map((cx, i) => (
             <g key={cx}>
-              <circle cx={cx} cy={i % 2 === 0 ? 54 : 62} r="9" fill="#fde68a" opacity="0.35" />
-              <circle cx={cx} cy={i % 2 === 0 ? 54 : 62} r="4.5" fill="#fef08a" stroke="#d97706" strokeWidth="1" />
+              <circle
+                cx={cx}
+                cy={i % 2 === 0 ? 54 : 62}
+                r={isNight ? 18 : 9}
+                fill="#fde68a"
+                opacity={isNight ? 0.52 : 0.35}
+              />
+              <circle
+                cx={cx}
+                cy={i % 2 === 0 ? 54 : 62}
+                r="4.5"
+                fill="#fef08a"
+                stroke="#d97706"
+                strokeWidth="1"
+              />
             </g>
           ))}
         </g>
+      )}
+
+      {/* Lớp phủ ánh sáng không khí Hoàng hôn / Buổi tối ấm cúng */}
+      {isSunset && (
+        <rect x="0" y="0" width="980" height="560" fill="#fb923c" opacity="0.11" />
+      )}
+      {isNight && (
+        <rect x="0" y="0" width="980" height="560" fill="#1e2348" opacity="0.22" />
       )}
     </svg>
   );

@@ -9,6 +9,7 @@ import type {
 import { JOBS_CATALOG } from '../data/jobs';
 import { MINI_GAME_REGISTRY, type MiniGameResult } from '../minigames/registry';
 import { sound } from '../services/sound';
+import { triggerCoinJuice } from './JuiceEffects';
 
 interface JobsPanelProps {
   room: RoomState;
@@ -122,8 +123,12 @@ export const JobsPanel: React.FC<JobsPanelProps> = ({
     }
 
     const serverRes = await onCompleteJob(sid, mgResult.score, mgResult.hitRate);
-    if (serverRes.kpiReached) sound.playWin();
-    else sound.playFail();
+    if (serverRes.kpiReached) {
+      sound.playWin();
+      triggerCoinJuice(`🏆 ĐẠT KPI! +${Math.round(((serverRes.earned || 0) + (serverRes.tip || 0)) / 1000)}k`, true);
+    } else {
+      sound.playFail();
+    }
     setResultModal({
       ...serverRes,
       score: mgResult.score,

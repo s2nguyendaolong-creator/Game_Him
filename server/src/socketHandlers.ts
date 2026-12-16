@@ -14,6 +14,7 @@ import type {
 import {
   buyAnimalPen,
   collectAnimalProduce,
+  craftFarmProduct,
   expandFarmPlots,
   feedAnimal,
   getOrRefreshFarmRates,
@@ -47,6 +48,7 @@ import {
 import {
   addChatMessage,
   buyAndPlaceFurniture,
+  buyFashionItem,
   contributeToSharedFund,
   ensureDefaultHouse,
   expandHouse,
@@ -188,6 +190,41 @@ export function registerSocketHandlers(io: Server): void {
         outfit,
       });
     });
+
+    socket.on(
+      'player:buy_fashion',
+      (
+        payload: {
+          itemId: string;
+          slot: 'themeSet' | 'hat' | 'prop';
+          price: number;
+          itemName: string;
+          payFrom: 'wallet' | 'shared';
+        },
+        ack?: (res: { ok: boolean; error?: string; outfit?: AvatarOutfit }) => void
+      ) => {
+        const session = socketSessions.get(socket.id);
+        if (!session) return;
+        const result = buyFashionItem(
+          session.roomCode,
+          session.role,
+          payload.itemId,
+          payload.slot,
+          payload.price,
+          payload.itemName,
+          payload.payFrom
+        );
+        if (result.ok && result.outfit) {
+          io.to(session.roomCode).emit('player:outfit_updated', {
+            role: session.role,
+            outfit: result.outfit,
+          });
+          const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
+          if (state) io.to(session.roomCode).emit('room:state', state);
+        }
+        ack?.(result);
+      }
+    );
 
     socket.on('player:chat', (payload: { text: string }) => {
       const session = socketSessions.get(socket.id);
@@ -715,6 +752,21 @@ export function registerSocketHandlers(io: Server): void {
       if (state) io.to(session.roomCode).emit('room:state', state);
       ack?.({ ok: true });
     });
+
+    socket.on(
+      'farm:craft',
+      (
+        payload: { recipeId: string },
+        ack?: (res: { ok: boolean; error?: string; productName?: string }) => void
+      ) => {
+        const session = socketSessions.get(socket.id);
+        if (!session) return;
+        const result = craftFarmProduct(session.roomCode, payload.recipeId, session.role);
+        const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
+        if (state) io.to(session.roomCode).emit('room:state', state);
+        ack?.(result);
+      }
+    );
 
     socket.on(
       'player:rest',

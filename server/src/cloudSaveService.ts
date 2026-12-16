@@ -46,6 +46,18 @@ export function getLastCloudSaveAt(): number {
   return lastCloudSaveAt;
 }
 
+function buildSupabaseHeaders(extra?: Record<string, string>): Record<string, string> {
+  const headers: Record<string, string> = {
+    apikey: SUPABASE_KEY,
+    ...extra,
+  };
+  // Legacy JWT keys (eyJ...) cần thêm Authorization Bearer; key mới (sb_secret_...) chỉ dùng apikey
+  if (!SUPABASE_KEY.startsWith('sb_')) {
+    headers.Authorization = `Bearer ${SUPABASE_KEY}`;
+  }
+  return headers;
+}
+
 function getTableColumns(table: string): Set<string> {
   const rows = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
   return new Set(rows.map((r) => r.name));
@@ -132,10 +144,7 @@ export async function loadCloudSave(roomCode: string = DEFAULT_HOUSE_CODE): Prom
   try {
     const url = `${SUPABASE_URL}/rest/v1/game_saves?id=eq.${encodeURIComponent(code)}&select=payload,updated_at`;
     const res = await fetch(url, {
-      headers: {
-        apikey: SUPABASE_KEY,
-        Authorization: `Bearer ${SUPABASE_KEY}`,
-      },
+      headers: buildSupabaseHeaders(),
     });
     if (!res.ok) {
       console.error(`⚠️ Không đọc được Cloud Save (${res.status}):`, await res.text());
@@ -173,12 +182,10 @@ export async function saveCloudNow(roomCode: string = DEFAULT_HOUSE_CODE): Promi
     const url = `${SUPABASE_URL}/rest/v1/game_saves`;
     const res = await fetch(url, {
       method: 'POST',
-      headers: {
+      headers: buildSupabaseHeaders({
         'Content-Type': 'application/json',
-        apikey: SUPABASE_KEY,
-        Authorization: `Bearer ${SUPABASE_KEY}`,
         Prefer: 'resolution=merge-duplicates',
-      },
+      }),
       body: JSON.stringify({
         id: snapshot.roomCode,
         payload: snapshot,

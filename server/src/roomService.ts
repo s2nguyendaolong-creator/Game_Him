@@ -237,6 +237,71 @@ export function updatePlayerOutfit(
   return next;
 }
 
+/**
+ * Mua & mở khóa trang phục chủ đề trong Shop Thời Trang bằng Ví riêng hoặc Quỹ chung
+ */
+export function buyFashionItem(
+  roomCode: string,
+  role: CharacterRole,
+  itemId: string,
+  slot: 'themeSet' | 'hat' | 'prop',
+  price: number,
+  itemName: string,
+  payFrom: 'wallet' | 'shared'
+): { ok: boolean; error?: string; outfit?: AvatarOutfit } {
+  const safePrice = Math.max(0, Math.floor(price));
+  const player = db
+    .prepare('SELECT display_name, wallet, outfit_json FROM players WHERE room_code = ? AND role = ?')
+    .get(roomCode, role) as { display_name: string; wallet: number; outfit_json?: string } | undefined;
+  if (!player) return { ok: false, error: 'Không tìm thấy nhân vật.' };
+
+  const current = parseOutfit(player.outfit_json, role);
+  const owned = new Set(current.ownedItems || []);
+  if (owned.has(itemId)) {
+    const equipped = updatePlayerOutfit(roomCode, role, { [slot]: itemId });
+    return { ok: true, outfit: equipped };
+  }
+
+  if (payFrom === 'shared') {
+    const room = db.prepare('SELECT shared_fund FROM rooms WHERE code = ?').get(roomCode) as
+      | { shared_fund: number }
+      | undefined;
+    if (!room || room.shared_fund < safePrice) {
+      return { ok: false, error: 'Quỹ chung chưa đủ tiền mua món thời trang này!' };
+    }
+    db.prepare('UPDATE rooms SET shared_fund = shared_fund - ? WHERE code = ?').run(safePrice, roomCode);
+  } else {
+    if (player.wallet < safePrice) {
+      return { ok: false, error: 'Ví riêng chưa đủ tiền! Hãy đổi sang Quỹ chung hoặc đi làm kiếm thêm nhé.' };
+    }
+    db.prepare('UPDATE players SET wallet = wallet - ? WHERE room_code = ? AND role = ?').run(
+      safePrice,
+      roomCode,
+      role
+    );
+  }
+
+  owned.add(itemId);
+  const next: AvatarOutfit = {
+    ...current,
+    [slot]: itemId,
+    ownedItems: Array.from(owned),
+  };
+  db.prepare(
+    'UPDATE players SET outfit_json = ?, last_active_at = ? WHERE room_code = ? AND role = ?'
+  ).run(JSON.stringify(next), Date.now(), roomCode, role);
+
+  addChatMessage(
+    roomCode,
+    role,
+    player.display_name,
+    `vừa sắm "${itemName}" (${(safePrice / 1000).toFixed(0)}k) trong Shop Thời Trang! 🛍️✨`,
+    'system'
+  );
+
+  return { ok: true, outfit: next };
+}
+
 export function updatePlayerPosition(
   roomCode: string,
   role: CharacterRole,
@@ -389,6 +454,12 @@ export const FURNITURE_PRICES: Record<string, { name: string; price: number }> =
   cozy_lamp: { name: 'Đèn Sàn Ánh Nắng', price: 210000 },
   rattan_chair: { name: 'Ghế Mây Thư Giãn', price: 380000 },
   music_box: { name: 'Máy Đĩa Than Cổ Điển', price: 450000 },
+  full_mirror: { name: 'Gương Toàn Thân Viền Gỗ', price: 290000 },
+  tatami_mat: { name: 'Chiếu Tatami & Đệm Ngồi', price: 270000 },
+  pet_house_vip: { name: 'Biệt Thự Gỗ 2 Tầng Hĩm Xí', price: 420000 },
+  auto_feeder: { name: 'Khay Ăn Thông Minh', price: 340000 },
+  mini_xmas_tree: { name: 'Cây Thông Noel Lấp Lánh', price: 360000 },
+  peach_blossom: { name: 'Chậu Hoa Đào Ngày Tết', price: 390000 },
 };
 
 export function buyAndPlaceFurniture(

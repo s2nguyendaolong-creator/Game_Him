@@ -14,17 +14,27 @@ import {
   TOP_GROUPS,
   type AssetGroup,
 } from '../data/avatarItems';
+import {
+  FASHION_COLLECTIONS,
+  FASHION_SHOP_ITEMS,
+  type FashionCollectionId,
+  type FashionShopItem,
+} from '../data/fashionShopCatalog';
+import { sound } from '../services/sound';
 import { FashionChibiAvatar } from './ChibiSprites';
 
 interface WardrobeModalProps {
   role: CharacterRole;
   displayName: string;
   outfit: AvatarOutfit;
+  wallet: number;
+  sharedFund: number;
   onUpdateOutfit: (partial: Partial<AvatarOutfit>) => void;
+  onBuyFashion: (item: FashionShopItem, payFrom: 'wallet' | 'shared') => void;
   onClose: () => void;
 }
 
-type CategoryTab = 'hair' | 'top' | 'bottom' | 'shoes' | 'face';
+type CategoryTab = 'shop' | 'hair' | 'top' | 'bottom' | 'shoes' | 'face';
 
 const AssetThumb: React.FC<{
   id: string;
@@ -80,10 +90,20 @@ export const WardrobeModal: React.FC<WardrobeModalProps> = ({
   role,
   displayName,
   outfit,
+  wallet,
+  sharedFund,
   onUpdateOutfit,
+  onBuyFashion,
   onClose,
 }) => {
-  const [tab, setTab] = useState<CategoryTab>('hair');
+  const [tab, setTab] = useState<CategoryTab>('shop');
+  const [collection, setCollection] = useState<FashionCollectionId>('home_couple');
+  const [payFrom, setPayFrom] = useState<'wallet' | 'shared'>('wallet');
+  const [previewPatch, setPreviewPatch] = useState<Partial<AvatarOutfit>>({});
+
+  const ownedSet = new Set(outfit.ownedItems || []);
+  const previewOutfit: AvatarOutfit = { ...outfit, ...previewPatch };
+  const shopItems = FASHION_SHOP_ITEMS.filter((i) => i.collection === collection);
 
   return (
     <div className="fixed inset-0 z-50 bg-stone-900/45 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
@@ -103,18 +123,21 @@ export const WardrobeModal: React.FC<WardrobeModalProps> = ({
           </button>
         </div>
 
-        {/* Sân khấu xem trước Model PNG tách lớp */}
+        {/* Sân khấu xem trước Model PNG tách lớp + Trang phục chủ đề */}
         <div className="relative py-2 bg-gradient-to-b from-amber-50 via-rose-50/50 to-white flex flex-col items-center justify-center border-b border-amber-100">
-          <FashionChibiAvatar role={role} outfit={outfit} size={172} />
-          <span className="text-[11px] font-bold text-stone-500 -mt-1">
-            Thay đổi đồng bộ ngay sang máy của người kia ✨
-          </span>
+          <FashionChibiAvatar role={role} outfit={previewOutfit} size={172} expression="joy" />
+          <div className="flex items-center gap-2 text-[10px] font-extrabold text-stone-500 -mt-1">
+            <span>Ví: {Math.round(wallet / 1000)}k</span>
+            <span>•</span>
+            <span>Quỹ chung: {Math.round(sharedFund / 1000)}k</span>
+          </div>
         </div>
 
-        {/* 5 Tabs danh mục */}
-        <div className="grid grid-cols-5 gap-1 px-3 pt-2.5 pb-1 bg-white">
+        {/* 6 Tabs danh mục (có Shop Thời Trang Chủ Đề 36 món!) */}
+        <div className="grid grid-cols-6 gap-1 px-2.5 pt-2.5 pb-1 bg-white">
           {(
             [
+              { id: 'shop', label: '🛍️ Shop' },
               { id: 'hair', label: '💇 Tóc' },
               { id: 'top', label: '👕 Áo' },
               { id: 'bottom', label: '👖 Quần' },
@@ -125,8 +148,11 @@ export const WardrobeModal: React.FC<WardrobeModalProps> = ({
             <button
               key={t.id}
               type="button"
-              onClick={() => setTab(t.id)}
-              className={`py-1.5 rounded-xl text-[11px] font-black transition ${
+              onClick={() => {
+                setTab(t.id);
+                setPreviewPatch({});
+              }}
+              className={`py-1.5 rounded-xl text-[10.5px] font-black transition ${
                 tab === t.id
                   ? 'bg-rose-400 text-white shadow-xs'
                   : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
@@ -139,6 +165,137 @@ export const WardrobeModal: React.FC<WardrobeModalProps> = ({
 
         {/* Nội dung từng danh mục */}
         <div className="p-3 overflow-y-auto space-y-3 flex-1">
+          {tab === 'shop' && (
+            <div className="space-y-2.5">
+              {/* Chọn Bộ Sưu Tập & Ví thanh toán */}
+              <div className="flex items-center justify-between gap-1.5 flex-wrap">
+                <div className="flex gap-1">
+                  {FASHION_COLLECTIONS.map((col) => (
+                    <button
+                      key={col.id}
+                      type="button"
+                      onClick={() => {
+                        setCollection(col.id);
+                        setPreviewPatch({});
+                      }}
+                      className={`px-2 py-1 rounded-xl text-[10.5px] font-black transition ${
+                        collection === col.id
+                          ? 'bg-amber-400 text-amber-950 shadow-xs'
+                          : 'bg-amber-50 text-amber-800 border border-amber-200'
+                      }`}
+                    >
+                      {col.emoji} {col.label}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPayFrom(payFrom === 'wallet' ? 'shared' : 'wallet')}
+                  className="px-2 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-black"
+                >
+                  Trả: {payFrom === 'wallet' ? 'Ví riêng' : 'Quỹ chung'}
+                </button>
+              </div>
+
+              {/* Nút tháo nhanh trang phục chủ đề nếu đang mặc */}
+              {(outfit.themeSet || outfit.hat || outfit.prop) && (
+                <div className="flex gap-1.5 flex-wrap">
+                  {outfit.themeSet && (
+                    <button
+                      type="button"
+                      onClick={() => onUpdateOutfit({ themeSet: undefined })}
+                      className="px-2 py-0.5 rounded-full bg-stone-100 text-stone-600 text-[10px] font-bold"
+                    >
+                      ✕ Tháo bộ chủ đề
+                    </button>
+                  )}
+                  {outfit.hat && (
+                    <button
+                      type="button"
+                      onClick={() => onUpdateOutfit({ hat: undefined })}
+                      className="px-2 py-0.5 rounded-full bg-stone-100 text-stone-600 text-[10px] font-bold"
+                    >
+                      ✕ Tháo mũ/bờm
+                    </button>
+                  )}
+                  {outfit.prop && (
+                    <button
+                      type="button"
+                      onClick={() => onUpdateOutfit({ prop: undefined })}
+                      className="px-2 py-0.5 rounded-full bg-stone-100 text-stone-600 text-[10px] font-bold"
+                    >
+                      ✕ Tháo phụ kiện
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {/* Danh sách 12 món trong bộ sưu tập đang chọn */}
+              <div className="grid grid-cols-2 gap-2">
+                {shopItems.map((item) => {
+                  const isOwned = ownedSet.has(item.id);
+                  const isEquipped = outfit[item.slot] === item.id;
+                  return (
+                    <div
+                      key={item.id}
+                      onClick={() => setPreviewPatch({ [item.slot]: item.id })}
+                      className={`p-2.5 rounded-2xl border-2 space-y-1.5 cursor-pointer transition ${
+                        isEquipped
+                          ? 'border-rose-400 bg-rose-50/70'
+                          : 'border-amber-100 bg-amber-50/30 hover:border-amber-300'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-xl">{item.emoji}</span>
+                        <span
+                          className="w-4 h-4 rounded-full border border-stone-300 shrink-0"
+                          style={{ backgroundColor: item.primaryColor }}
+                        />
+                      </div>
+                      <div className="text-[11px] font-black text-stone-800 leading-tight">
+                        {item.name}
+                      </div>
+                      <div className="text-[9.5px] font-bold text-stone-500 leading-tight">
+                        {item.desc}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (isEquipped) {
+                            sound.playPop();
+                            onUpdateOutfit({ [item.slot]: undefined });
+                            setPreviewPatch({});
+                          } else if (isOwned) {
+                            sound.playPop();
+                            onUpdateOutfit({ [item.slot]: item.id });
+                            setPreviewPatch({});
+                          } else {
+                            onBuyFashion(item, payFrom);
+                            setPreviewPatch({});
+                          }
+                        }}
+                        className={`w-full py-1.5 rounded-xl text-[10.5px] font-black transition active:scale-95 ${
+                          isEquipped
+                            ? 'bg-rose-400 text-white'
+                            : isOwned
+                              ? 'bg-emerald-500 text-white'
+                              : 'bg-amber-400 hover:bg-amber-500 text-amber-950'
+                        }`}
+                      >
+                        {isEquipped
+                          ? '✓ Đang mặc (Tháo)'
+                          : isOwned
+                            ? 'Mặc ngay'
+                            : `Mua ${(item.price / 1000).toFixed(0)}k`}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {tab === 'hair' && (
             <GroupSection
               groups={HAIR_GROUPS}

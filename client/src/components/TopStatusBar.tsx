@@ -7,6 +7,7 @@ interface TopStatusBarProps {
   room: RoomState;
   myRole: CharacterRole;
   onLeaveRoom: () => void;
+  onOpenCouple: () => void;
 }
 
 function formatMoney(amount: number): string {
@@ -25,7 +26,12 @@ function formatCountdown(ms: number): string {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
-export const TopStatusBar: React.FC<TopStatusBarProps> = ({ room, myRole, onLeaveRoom }) => {
+export const TopStatusBar: React.FC<TopStatusBarProps> = ({
+  room,
+  myRole,
+  onLeaveRoom,
+  onOpenCouple,
+}) => {
   const [copied, setCopied] = useState(false);
   const [bgmMuted, setBgmMuted] = useState(() => sound.isBgmMuted());
   const [sfxMuted, setSfxMuted] = useState(() => sound.isSfxMuted());
@@ -89,8 +95,19 @@ export const TopStatusBar: React.FC<TopStatusBarProps> = ({ room, myRole, onLeav
           </div>
         </div>
 
-        {/* Trạng thái Online của 2 nhân vật + Nút tắt/bật Nhạc nền & Hiệu ứng */}
+        {/* Trạng thái Online của 2 nhân vật + Sổ Kỷ Niệm + Nút tắt/bật Nhạc nền & Hiệu ứng */}
         <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              sound.playPop();
+              onOpenCouple();
+            }}
+            title="Sổ Kỷ Niệm, Nhiệm Vụ Đôi & Bộ Sưu Tập"
+            className="px-1.5 py-1 rounded-full bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs active:scale-90 transition"
+          >
+            💑
+          </button>
           <button
             type="button"
             onClick={() => setBgmMuted(sound.toggleBgmMute())}

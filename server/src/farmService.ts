@@ -121,6 +121,45 @@ export const ANIMAL_DEFS: Record<'chicken' | 'cow' | 'sheep', AnimalDef> = {
   },
 };
 
+export interface CraftRecipeDef {
+  id: string;
+  name: string;
+  ingredients: { produceId: string; qty: number }[];
+  baseSellPrice: number;
+  volatility: number;
+}
+
+export const CRAFT_RECIPES: Record<string, CraftRecipeDef> = {
+  butter_bread: {
+    id: 'butter_bread',
+    name: 'Bánh Mì Bơ Sữa Thủ Công',
+    ingredients: [
+      { produceId: 'wheat', qty: 2 },
+      { produceId: 'milk', qty: 1 },
+    ],
+    baseSellPrice: 280000,
+    volatility: 0.3,
+  },
+  strawberry_cake: {
+    id: 'strawberry_cake',
+    name: 'Bánh Kem Dâu Tây Đà Lạt',
+    ingredients: [
+      { produceId: 'strawberry', qty: 2 },
+      { produceId: 'egg', qty: 1 },
+      { produceId: 'milk', qty: 1 },
+    ],
+    baseSellPrice: 540000,
+    volatility: 0.35,
+  },
+  handknit_scarf: {
+    id: 'handknit_scarf',
+    name: 'Khăn Len Cừu Đan Tay VIP',
+    ingredients: [{ produceId: 'wool', qty: 2 }],
+    baseSellPrice: 580000,
+    volatility: 0.38,
+  },
+};
+
 const ALL_PRODUCE_META: Record<string, { name: string; baseSellPrice: number; volatility: number }> = {
   ...Object.fromEntries(
     Object.values(CROP_DEFS).map((c) => [
@@ -132,6 +171,12 @@ const ALL_PRODUCE_META: Record<string, { name: string; baseSellPrice: number; vo
     Object.values(ANIMAL_DEFS).map((a) => [
       a.produceId,
       { name: a.produceName, baseSellPrice: a.baseSellPrice, volatility: a.volatility },
+    ])
+  ),
+  ...Object.fromEntries(
+    Object.values(CRAFT_RECIPES).map((r) => [
+      r.id,
+      { name: r.name, baseSellPrice: r.baseSellPrice, volatility: r.volatility },
     ])
   ),
 };
@@ -529,4 +574,52 @@ export function sellFarmProduce(
   );
 
   return { ok: true, proceeds, pnl, ratePct: market.ratePct };
+}
+
+/**
+ * Chế biến Nông sản thành Đặc Sản Cao Cấp giá x2.5 - x3 (liên kết chuồng + ruộng)
+ */
+export function craftFarmProduct(
+  roomCode: string,
+  recipeId: string,
+  role: CharacterRole
+): { ok: boolean; error?: string; productName?: string } {
+  const recipe = CRAFT_RECIPES[recipeId];
+  if (!recipe) return { ok: false, error: 'Công thức chế biến không tồn tại.' };
+
+  // Kiểm tra đủ nguyên liệu trong kho nông sản
+  let totalIngredientCost = 0;
+  for (const ing of recipe.ingredients) {
+    const row = db
+      .prepare('SELECT quantity, avg_cost FROM farm_barn WHERE room_code = ? AND produce_id = ?')
+      .get(roomCode, ing.produceId) as { quantity: number; avg_cost: number } | undefined;
+    if (!row || Number(row.quantity) < ing.qty) {
+      const ingName = ALL_PRODUCE_META[ing.produceId]?.name || ing.produceId;
+      return { ok: false, error: `Thiếu nguyên liệu: cần ${ing.qty} ${ingName}!` };
+    }
+    totalIngredientCost += Number(row.avg_cost) * ing.qty;
+  }
+
+  // Trừ nguyên liệu & cộng thành phẩm vào kho
+  for (const ing of recipe.ingredients) {
+    db.prepare('UPDATE farm_barn SET quantity = quantity - ? WHERE room_code = ? AND produce_id = ?').run(
+      ing.qty,
+      roomCode,
+      ing.produceId
+    );
+  }
+  addBarnItem(roomCode, recipe.id, 1, Math.max(10000, totalIngredientCost));
+
+  const player = db
+    .prepare('SELECT display_name FROM players WHERE room_code = ? AND role = ?')
+    .get(roomCode, role) as { display_name: string } | undefined;
+  addChatMessage(
+    roomCode,
+    role,
+    player?.display_name || (role === 'male' ? 'Anh Nam' : 'Chị Nữ'),
+    `vừa chế biến thành công +1 ${recipe.name} trong Bếp Nông Trại! 🍰✨`,
+    'system'
+  );
+
+  return { ok: true, productName: recipe.name };
 }

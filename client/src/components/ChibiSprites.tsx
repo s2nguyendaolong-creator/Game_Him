@@ -1,6 +1,11 @@
 import React, { useId } from 'react';
 import type { AvatarOutfit, CharacterRole } from '../../../shared/types';
 import { assetUrl, DEFAULT_CLIENT_OUTFITS } from '../data/avatarItems';
+import { FASHION_ITEM_MAP } from '../data/fashionShopCatalog';
+import type { PetAccessoryId } from '../services/petAccessories';
+
+export type PetMood = 'idle' | 'happy' | 'sleep' | 'sick' | 'eat';
+export type AvatarExpression = 'normal' | 'joy' | 'tired' | 'injured';
 
 interface SpriteProps {
   size?: number;
@@ -8,9 +13,15 @@ interface SpriteProps {
   className?: string;
 }
 
+interface PetSpriteProps extends SpriteProps {
+  mood?: PetMood;
+  accessory?: PetAccessoryId;
+}
+
 interface FashionChibiProps extends SpriteProps {
   role: CharacterRole;
   outfit?: AvatarOutfit;
+  expression?: AvatarExpression;
 }
 
 /**
@@ -24,6 +35,7 @@ export const FashionChibiAvatar: React.FC<FashionChibiProps> = ({
   size = 136,
   facing = 'right',
   className = '',
+  expression = 'normal',
 }) => {
   const fallback = DEFAULT_CLIENT_OUTFITS[role];
   const o: AvatarOutfit =
@@ -42,6 +54,14 @@ export const FashionChibiAvatar: React.FC<FashionChibiProps> = ({
     o.mouth,
     o.hair,
   ];
+
+  const themeItem = o.themeSet ? FASHION_ITEM_MAP[o.themeSet] : undefined;
+  const hatItem = o.hat ? FASHION_ITEM_MAP[o.hat] : undefined;
+  const propItem = o.prop ? FASHION_ITEM_MAP[o.prop] : undefined;
+  const isLongDress =
+    o.themeSet?.startsWith('fest_aodai') || o.themeSet === 'fest_beach_sundress';
+  const isApron =
+    o.themeSet?.includes('apron') || o.themeSet === 'job_farmer_overall';
 
   // Tỉ lệ khung PNG của BASICSBODY (~0.625 width/height)
   const width = Math.round(size * 0.64);
@@ -69,28 +89,211 @@ export const FashionChibiAvatar: React.FC<FashionChibiProps> = ({
           className="absolute inset-0 w-full h-full object-contain drop-shadow-[0_1px_1px_rgba(0,0,0,0.06)]"
         />
       ))}
+
+      {/* Lớp SVG mở rộng: Trang phục chủ đề + Biểu cảm khuôn mặt 4 trạng thái + Mũ + Phụ kiện */}
+      <svg
+        viewBox="0 0 100 156"
+        className="absolute inset-0 w-full h-full pointer-events-none overflow-visible"
+      >
+        {/* 1. TRANG PHỤC CHỦ ĐỀ (Đồ đôi, Đồng phục nghề, Áo dài Tết, Noel, Đi biển) */}
+        {themeItem && (
+          <g>
+            {/* Thân áo / váy / tạp dề */}
+            <path
+              d={
+                isLongDress
+                  ? 'M32,68 Q50,62 68,68 L74,126 Q50,132 26,126 Z'
+                  : 'M31,68 Q50,63 69,68 L72,102 Q50,106 28,102 Z'
+              }
+              fill={themeItem.primaryColor}
+              stroke="#5c4538"
+              strokeWidth="2.2"
+              strokeLinejoin="round"
+            />
+            {/* Dây tạp dề hoặc cổ áo cao (Áo dài / Noel / Shipper) */}
+            {isApron ? (
+              <g>
+                <line x1="39" y1="62" x2="39" y2="74" stroke={themeItem.accentColor} strokeWidth="3" />
+                <line x1="61" y1="62" x2="61" y2="74" stroke={themeItem.accentColor} strokeWidth="3" />
+                <rect x="40" y="83" width="20" height="12" rx="3" fill={themeItem.accentColor} opacity="0.88" stroke="#5c4538" strokeWidth="1.2" />
+              </g>
+            ) : (
+              <path
+                d="M41,65 Q50,72 59,65"
+                fill="none"
+                stroke={themeItem.accentColor}
+                strokeWidth="3.5"
+                strokeLinecap="round"
+              />
+            )}
+            {/* Viền bông trắng Noel hoặc viền vàng Áo dài */}
+            {o.themeSet === 'fest_santa_suit' && (
+              <rect x="27" y="96" width="46" height="7" rx="3.5" fill="#ffffff" stroke="#5c4538" strokeWidth="1.2" />
+            )}
+            {o.themeSet?.startsWith('fest_aodai') && (
+              <line x1="50" y1="70" x2="50" y2="127" stroke={themeItem.accentColor} strokeWidth="2.2" strokeDasharray="3 2" />
+            )}
+            {/* Họa tiết / biểu tượng trên ngực áo */}
+            {themeItem.badge && (
+              <text x="50" y="88" textAnchor="middle" fontSize="13">
+                {themeItem.badge}
+              </text>
+            )}
+          </g>
+        )}
+
+        {/* 2. BIỂU CẢM KHUÔN MẶT ĐỘNG (4 trạng thái: normal / joy / tired / injured) */}
+        {expression === 'joy' && (
+          <g>
+            {/* Má hồng rạng rỡ + lấp lánh vui vẻ khi nhận tim / thắng KPI */}
+            <ellipse cx="35" cy="48" rx="5.5" ry="3" fill="#fb7185" opacity="0.55" />
+            <ellipse cx="65" cy="48" rx="5.5" ry="3" fill="#fb7185" opacity="0.55" />
+            <text x="74" y="34" fontSize="12">✨</text>
+            <text x="18" y="36" fontSize="10">💖</text>
+          </g>
+        )}
+        {expression === 'tired' && (
+          <g>
+            {/* Mí mắt mệt mỏi + hơi thở dài khi năng lượng < 20% */}
+            <rect x="33" y="38" width="13" height="5" rx="2" fill="#94a3b8" opacity="0.55" />
+            <rect x="54" y="38" width="13" height="5" rx="2" fill="#94a3b8" opacity="0.55" />
+            <path d="M72,30 L76,34 M76,30 L72,34" stroke="#60a5fa" strokeWidth="1.8" strokeLinecap="round" />
+            <text x="73" y="45" fontSize="11">💨</text>
+          </g>
+        )}
+        {expression === 'injured' && (
+          <g>
+            {/* Giọt mồ hôi trên thái dương + băng gạc chữ thập trên má khi bị thương */}
+            <path d="M72,30 Q76,37 72,41 Q68,37 72,30 Z" fill="#38bdf8" stroke="#0284c7" strokeWidth="1.1" />
+            <g transform="translate(34, 48) rotate(-14)">
+              <rect x="-6" y="-2.8" width="12" height="5.6" rx="1.6" fill="#ffffff" stroke="#ef4444" strokeWidth="1.1" />
+              <line x1="-2" y1="0" x2="2" y2="0" stroke="#ef4444" strokeWidth="1.2" />
+              <line x1="0" y1="-1.8" x2="0" y2="1.8" stroke="#ef4444" strokeWidth="1.2" />
+            </g>
+          </g>
+        )}
+
+        {/* 3. MŨ / BỜM / KHĂN ĐÓNG (hat) */}
+        {hatItem && (
+          <g>
+            {o.hat === 'hat_bear_ears' && (
+              <g>
+                <circle cx="30" cy="14" r="9" fill={hatItem.primaryColor} stroke="#5c4538" strokeWidth="2" />
+                <circle cx="30" cy="14" r="4.5" fill={hatItem.accentColor} />
+                <circle cx="70" cy="14" r="9" fill={hatItem.primaryColor} stroke="#5c4538" strokeWidth="2" />
+                <circle cx="70" cy="14" r="4.5" fill={hatItem.accentColor} />
+              </g>
+            )}
+            {o.hat === 'hat_bunny_ears' && (
+              <g>
+                <ellipse cx="36" cy="4" rx="5.5" ry="15" transform="rotate(-12 36 4)" fill="#ffffff" stroke="#5c4538" strokeWidth="1.8" />
+                <ellipse cx="36" cy="4" rx="2.5" ry="10" transform="rotate(-12 36 4)" fill="#f9a8d4" />
+                <ellipse cx="64" cy="4" rx="5.5" ry="15" transform="rotate(12 64 4)" fill="#ffffff" stroke="#5c4538" strokeWidth="1.8" />
+                <ellipse cx="64" cy="4" rx="2.5" ry="10" transform="rotate(12 64 4)" fill="#f9a8d4" />
+              </g>
+            )}
+            {o.hat === 'hat_sleep_mask' && (
+              <rect x="29" y="18" width="42" height="11" rx="5.5" fill={hatItem.primaryColor} stroke="#5c4538" strokeWidth="1.8" />
+            )}
+            {(o.hat === 'hat_straw_farmer' || o.hat === 'hat_sun_hat') && (
+              <g>
+                <ellipse cx="50" cy="18" rx="34" ry="7" fill={hatItem.primaryColor} stroke="#5c4538" strokeWidth="1.8" />
+                <path d="M32,17 Q50,-2 68,17 Z" fill={hatItem.primaryColor} stroke="#5c4538" strokeWidth="1.8" />
+                <path d="M33,15 Q50,19 67,15" fill="none" stroke={hatItem.accentColor} strokeWidth="3.5" />
+              </g>
+            )}
+            {o.hat === 'hat_shipper_helmet' && (
+              <g>
+                <path d="M24,24 Q50,-6 76,24 Z" fill={hatItem.primaryColor} stroke="#5c4538" strokeWidth="2" />
+                <rect x="30" y="18" width="40" height="7" rx="3.5" fill="#e0f2fe" stroke="#5c4538" strokeWidth="1.4" opacity="0.85" />
+              </g>
+            )}
+            {o.hat === 'hat_chef_toque' && (
+              <path d="M32,18 C24,6 36,-4 50,0 C64,-4 76,6 68,18 Z" fill="#ffffff" stroke="#5c4538" strokeWidth="1.8" />
+            )}
+            {o.hat === 'hat_tet_khan' && (
+              <g>
+                <rect x="28" y="8" width="44" height="12" rx="6" fill={hatItem.primaryColor} stroke="#5c4538" strokeWidth="1.8" />
+                <line x1="30" y1="14" x2="70" y2="14" stroke={hatItem.accentColor} strokeWidth="2.4" />
+              </g>
+            )}
+            {o.hat === 'hat_santa' && (
+              <g>
+                <path d="M27,20 Q48,-10 76,12 L68,20 Z" fill="#dc2626" stroke="#5c4538" strokeWidth="1.8" />
+                <rect x="26" y="17" width="48" height="7" rx="3.5" fill="#ffffff" stroke="#5c4538" strokeWidth="1.4" />
+                <circle cx="77" cy="13" r="5" fill="#ffffff" stroke="#5c4538" strokeWidth="1.4" />
+              </g>
+            )}
+          </g>
+        )}
+
+        {/* 4. PHỤ KIỆN KÈM THEO (Kính râm, Bó hoa, Gấu bông Hĩm) */}
+        {propItem && (
+          <g>
+            {o.prop === 'prop_sunglasses' && (
+              <g>
+                <rect x="31" y="38" width="16" height="10" rx="4" fill="#1e293b" stroke="#38bdf8" strokeWidth="1.6" />
+                <rect x="53" y="38" width="16" height="10" rx="4" fill="#1e293b" stroke="#38bdf8" strokeWidth="1.6" />
+                <line x1="47" y1="42" x2="53" y2="42" stroke="#38bdf8" strokeWidth="2" />
+              </g>
+            )}
+            {o.prop === 'prop_flower_bouquet' && (
+              <text x="78" y="96" fontSize="20">💐</text>
+            )}
+            {o.prop === 'prop_plush_corgi' && (
+              <text x="76" y="98" fontSize="18">🧸</text>
+            )}
+          </g>
+        )}
+      </svg>
     </div>
   );
 };
 
-export const MaleChibi: React.FC<SpriteProps & { outfit?: AvatarOutfit }> = ({
+export const MaleChibi: React.FC<SpriteProps & { outfit?: AvatarOutfit; expression?: AvatarExpression }> = ({
   size = 136,
   facing = 'right',
   className = '',
   outfit,
-}) => <FashionChibiAvatar role="male" outfit={outfit} size={size} facing={facing} className={className} />;
+  expression = 'normal',
+}) => (
+  <FashionChibiAvatar
+    role="male"
+    outfit={outfit}
+    size={size}
+    facing={facing}
+    className={className}
+    expression={expression}
+  />
+);
 
-export const FemaleChibi: React.FC<SpriteProps & { outfit?: AvatarOutfit }> = ({
+export const FemaleChibi: React.FC<SpriteProps & { outfit?: AvatarOutfit; expression?: AvatarExpression }> = ({
   size = 136,
   facing = 'left',
   className = '',
   outfit,
-}) => <FashionChibiAvatar role="female" outfit={outfit} size={size} facing={facing} className={className} />;
+  expression = 'normal',
+}) => (
+  <FashionChibiAvatar
+    role="female"
+    outfit={outfit}
+    size={size}
+    facing={facing}
+    className={className}
+    expression={expression}
+  />
+);
 
 /**
  * Hĩm (Corgi) - Thiết kế sát ảnh CorgiDog.jpg
  */
-export const HimCorgiSprite: React.FC<SpriteProps> = ({ size = 72, facing = 'right', className = '' }) => {
+export const HimCorgiSprite: React.FC<PetSpriteProps> = ({
+  size = 72,
+  facing = 'right',
+  className = '',
+  mood = 'idle',
+  accessory = 'none',
+}) => {
   const uid = useId().replace(/:/g, '');
   return (
     <svg
@@ -183,25 +386,94 @@ export const HimCorgiSprite: React.FC<SpriteProps> = ({ size = 72, facing = 'rig
       <ellipse cx="57" cy="54" rx="4.6" ry="3.6" fill="#fff8f2" transform="rotate(-18 57 54)" />
       <ellipse cx="87" cy="54" rx="4.6" ry="3.6" fill="#fff8f2" transform="rotate(18 87 54)" />
 
-      <circle cx="54" cy="69" r="9.5" fill={`url(#corgi-eye-${uid})`} stroke="#2b120c" strokeWidth="1.6" />
-      <circle cx="90" cy="69" r="9.5" fill={`url(#corgi-eye-${uid})`} stroke="#2b120c" strokeWidth="1.6" />
-      <circle cx="51" cy="65.5" r="3" fill="#ffffff" />
-      <circle cx="87" cy="65.5" r="3" fill="#ffffff" />
-      <circle cx="57" cy="73" r="1.4" fill="#ffffff" opacity="0.9" />
-      <circle cx="93" cy="73" r="1.4" fill="#ffffff" opacity="0.9" />
+      {mood === 'sleep' ? (
+        <g>
+          <path d="M46 70 Q54 76 62 70" stroke="#4a281f" strokeWidth="2.8" fill="none" strokeLinecap="round" />
+          <path d="M82 70 Q90 76 98 70" stroke="#4a281f" strokeWidth="2.8" fill="none" strokeLinecap="round" />
+        </g>
+      ) : mood === 'happy' ? (
+        <g>
+          <path d="M46 72 Q54 62 62 72" stroke="#4a281f" strokeWidth="3" fill="none" strokeLinecap="round" />
+          <path d="M82 72 Q90 62 98 72" stroke="#4a281f" strokeWidth="3" fill="none" strokeLinecap="round" />
+          <ellipse cx="42" cy="80" rx="6" ry="3.5" fill="#fda4af" opacity="0.7" />
+          <ellipse cx="102" cy="80" rx="6" ry="3.5" fill="#fda4af" opacity="0.7" />
+        </g>
+      ) : (
+        <g>
+          <circle cx="54" cy="69" r="9.5" fill={`url(#corgi-eye-${uid})`} stroke="#2b120c" strokeWidth="1.6" />
+          <circle cx="90" cy="69" r="9.5" fill={`url(#corgi-eye-${uid})`} stroke="#2b120c" strokeWidth="1.6" />
+          <circle cx="51" cy="65.5" r="3" fill="#ffffff" />
+          <circle cx="87" cy="65.5" r="3" fill="#ffffff" />
+          <circle cx="57" cy="73" r="1.4" fill="#ffffff" opacity="0.9" />
+          <circle cx="93" cy="73" r="1.4" fill="#ffffff" opacity="0.9" />
+          {mood === 'sick' && (
+            <g>
+              <line x1="45" y1="58" x2="62" y2="62" stroke="#4a281f" strokeWidth="2.4" strokeLinecap="round" />
+              <line x1="99" y1="58" x2="82" y2="62" stroke="#4a281f" strokeWidth="2.4" strokeLinecap="round" />
+            </g>
+          )}
+        </g>
+      )}
 
       <ellipse cx="72" cy="77" rx="7.2" ry="5.2" fill="#3a2019" />
       <ellipse cx="70" cy="75.2" rx="2.3" ry="1.3" fill="#ffffff" opacity="0.45" />
 
-      <path d="M58 85 Q65 92 72 86 Q79 92 86 85" stroke="#4a281f" strokeWidth="2.3" fill="none" strokeLinecap="round" />
-      <path d="M66 88 C66 98, 78 98, 78 88 Z" fill="#f0727a" stroke="#4a281f" strokeWidth="1.8" />
-      <path d="M72 88 L72 93" stroke="#b93e49" strokeWidth="1.4" strokeLinecap="round" />
+      {mood === 'sick' ? (
+        <g>
+          <path d="M62 90 Q72 84 82 90" stroke="#4a281f" strokeWidth="2.2" fill="none" strokeLinecap="round" />
+          <line x1="78" y1="88" x2="98" y2="82" stroke="#ffffff" strokeWidth="4" strokeLinecap="round" />
+          <line x1="78" y1="88" x2="98" y2="82" stroke="#ef4444" strokeWidth="1.8" strokeLinecap="round" />
+        </g>
+      ) : (
+        <g>
+          <path d="M58 85 Q65 92 72 86 Q79 92 86 85" stroke="#4a281f" strokeWidth="2.3" fill="none" strokeLinecap="round" />
+          <path d="M66 88 C66 98, 78 98, 78 88 Z" fill="#f0727a" stroke="#4a281f" strokeWidth="1.8" />
+          <path d="M72 88 L72 93" stroke="#b93e49" strokeWidth="1.4" strokeLinecap="round" />
+        </g>
+      )}
+
+      {/* Phụ kiện thời trang cho Hĩm */}
+      {accessory === 'bell' && (
+        <g>
+          <path d="M46 105 Q72 115 98 105" stroke="#ef4444" strokeWidth="5.5" fill="none" strokeLinecap="round" />
+          <circle cx="72" cy="113" r="6.5" fill="#fbbf24" stroke="#78350f" strokeWidth="1.8" />
+          <circle cx="72" cy="114.5" r="1.8" fill="#78350f" />
+        </g>
+      )}
+      {accessory === 'scarf' && (
+        <g>
+          <path d="M44 103 Q72 116 100 103" stroke="#dc2626" strokeWidth="9" fill="none" strokeLinecap="round" />
+          <path d="M82 108 L92 126 L80 128 L74 111 Z" fill="#ef4444" stroke="#7f1d1d" strokeWidth="1.6" />
+        </g>
+      )}
+      {accessory === 'bow' && (
+        <g transform="translate(88, 22) rotate(18)">
+          <ellipse cx="-8" cy="0" rx="8" ry="5.5" fill="#f472b6" stroke="#831843" strokeWidth="1.5" />
+          <ellipse cx="8" cy="0" rx="8" ry="5.5" fill="#f472b6" stroke="#831843" strokeWidth="1.5" />
+          <circle cx="0" cy="0" r="3.6" fill="#fbcfe8" stroke="#831843" strokeWidth="1.4" />
+        </g>
+      )}
+      {accessory === 'crown' && (
+        <path
+          d="M55 34 L59 17 L68 26 L72 14 L76 26 L85 17 L89 34 Z"
+          fill="#facc15"
+          stroke="#854d0e"
+          strokeWidth="2"
+          strokeLinejoin="round"
+        />
+      )}
 
       <ellipse cx="49" cy="126" rx="13" ry="7.5" fill="#fff5ec" stroke="#4a281f" strokeWidth="2.4" />
       <ellipse cx="95" cy="126" rx="13" ry="7.5" fill="#fff5ec" stroke="#4a281f" strokeWidth="2.4" />
 
-      <path d="M126 62 L128 57 L130 62 L135 64 L130 66 L128 71 L126 66 L121 64 Z" fill="#f59e0b" />
-      <path d="M137 61 L138.2 58 L139.4 61 L142 62 L139.4 63 L138.2 66 L137 63 L134 62 Z" fill="#fbbf24" />
+      {mood === 'sleep' ? (
+        <text x="114" y="42" fontSize="16" fontWeight="900" fill="#6366f1">Zzz</text>
+      ) : (
+        <>
+          <path d="M126 62 L128 57 L130 62 L135 64 L130 66 L128 71 L126 66 L121 64 Z" fill="#f59e0b" />
+          <path d="M137 61 L138.2 58 L139.4 61 L142 62 L139.4 63 L138.2 66 L137 63 L134 62 Z" fill="#fbbf24" />
+        </>
+      )}
     </svg>
   );
 };
@@ -209,7 +481,13 @@ export const HimCorgiSprite: React.FC<SpriteProps> = ({ size = 72, facing = 'rig
 /**
  * Xí (Poodle Teacup màu đen xám)
  */
-export const XiPoodleSprite: React.FC<SpriteProps> = ({ size = 66, facing = 'left', className = '' }) => {
+export const XiPoodleSprite: React.FC<PetSpriteProps> = ({
+  size = 66,
+  facing = 'left',
+  className = '',
+  mood = 'idle',
+  accessory = 'none',
+}) => {
   const uid = useId().replace(/:/g, '');
   return (
     <svg
@@ -303,16 +581,73 @@ export const XiPoodleSprite: React.FC<SpriteProps> = ({ size = 66, facing = 'lef
         strokeWidth="2.3"
       />
 
-      <circle cx="62" cy="65" r="5.6" fill="#09090b" />
-      <circle cx="88" cy="65" r="5.6" fill="#09090b" />
-      <circle cx="60.3" cy="62.8" r="2" fill="#ffffff" />
-      <circle cx="86.3" cy="62.8" r="2" fill="#ffffff" />
-      <circle cx="63.6" cy="67.2" r="0.9" fill="#ffffff" opacity="0.8" />
-      <circle cx="89.6" cy="67.2" r="0.9" fill="#ffffff" opacity="0.8" />
+      {mood === 'sleep' ? (
+        <g>
+          <path d="M56 66 Q62 71 68 66" stroke="#f8fafc" strokeWidth="2.2" fill="none" strokeLinecap="round" />
+          <path d="M82 66 Q88 71 94 66" stroke="#f8fafc" strokeWidth="2.2" fill="none" strokeLinecap="round" />
+        </g>
+      ) : mood === 'happy' ? (
+        <g>
+          <path d="M56 67 Q62 59 68 67" stroke="#f8fafc" strokeWidth="2.4" fill="none" strokeLinecap="round" />
+          <path d="M82 67 Q88 59 94 67" stroke="#f8fafc" strokeWidth="2.4" fill="none" strokeLinecap="round" />
+          <ellipse cx="55" cy="74" rx="5" ry="3" fill="#fda4af" opacity="0.65" />
+          <ellipse cx="95" cy="74" rx="5" ry="3" fill="#fda4af" opacity="0.65" />
+        </g>
+      ) : (
+        <g>
+          <circle cx="62" cy="65" r="5.6" fill="#09090b" />
+          <circle cx="88" cy="65" r="5.6" fill="#09090b" />
+          <circle cx="60.3" cy="62.8" r="2" fill="#ffffff" />
+          <circle cx="86.3" cy="62.8" r="2" fill="#ffffff" />
+          <circle cx="63.6" cy="67.2" r="0.9" fill="#ffffff" opacity="0.8" />
+          <circle cx="89.6" cy="67.2" r="0.9" fill="#ffffff" opacity="0.8" />
+        </g>
+      )}
 
       <ellipse cx="75" cy="75" rx="6" ry="4.4" fill="#09090b" />
       <ellipse cx="73.5" cy="73.5" rx="2" ry="1.1" fill="#ffffff" opacity="0.45" />
-      <path d="M75 79 V83 M70 84 Q75 81 80 84" stroke="#cbd5e1" strokeWidth="1.8" fill="none" strokeLinecap="round" />
+      {mood === 'sick' ? (
+        <g>
+          <path d="M68 84 Q75 80 82 84" stroke="#cbd5e1" strokeWidth="1.8" fill="none" strokeLinecap="round" />
+          <line x1="80" y1="82" x2="100" y2="76" stroke="#ffffff" strokeWidth="3.6" strokeLinecap="round" />
+          <line x1="80" y1="82" x2="100" y2="76" stroke="#ef4444" strokeWidth="1.6" strokeLinecap="round" />
+        </g>
+      ) : (
+        <path d="M75 79 V83 M70 84 Q75 81 80 84" stroke="#cbd5e1" strokeWidth="1.8" fill="none" strokeLinecap="round" />
+      )}
+
+      {/* Phụ kiện thời trang cho Xí */}
+      {accessory === 'bell' && (
+        <g>
+          <path d="M54 91 Q75 100 96 91" stroke="#f59e0b" strokeWidth="4.5" fill="none" strokeLinecap="round" />
+          <circle cx="75" cy="99" r="5.5" fill="#fde047" stroke="#78350f" strokeWidth="1.6" />
+        </g>
+      )}
+      {accessory === 'scarf' && (
+        <g>
+          <path d="M52 90 Q75 101 98 90" stroke="#e11d48" strokeWidth="7.5" fill="none" strokeLinecap="round" />
+          <path d="M84 95 L93 112 L83 114 L77 98 Z" fill="#f43f5e" stroke="#881337" strokeWidth="1.4" />
+        </g>
+      )}
+      {accessory === 'bow' && (
+        <g transform="translate(97, 24) rotate(20)">
+          <ellipse cx="-8" cy="0" rx="8" ry="5.5" fill="#f472b6" stroke="#831843" strokeWidth="1.5" />
+          <ellipse cx="8" cy="0" rx="8" ry="5.5" fill="#f472b6" stroke="#831843" strokeWidth="1.5" />
+          <circle cx="0" cy="0" r="3.6" fill="#fbcfe8" stroke="#831843" strokeWidth="1.4" />
+        </g>
+      )}
+      {accessory === 'crown' && (
+        <path
+          d="M60 18 L63 4 L71 12 L75 2 L79 12 L87 4 L90 18 Z"
+          fill="#facc15"
+          stroke="#854d0e"
+          strokeWidth="1.8"
+          strokeLinejoin="round"
+        />
+      )}
+      {mood === 'sleep' && (
+        <text x="112" y="34" fontSize="15" fontWeight="900" fill="#818cf8">Zzz</text>
+      )}
 
       <g>
         <rect

@@ -13,9 +13,11 @@ import type {
   RoomState,
 } from '../../shared/types';
 import { BottomNav, type NavTab } from './components/BottomNav';
+import { CoupleModal } from './components/CoupleModal';
 import { FarmPanel } from './components/FarmPanel';
 import { HomeScene } from './components/HomeScene';
 import { JobsPanel } from './components/JobsPanel';
+import { JuiceEffects, triggerCoinJuice } from './components/JuiceEffects';
 import { LobbyScreen } from './components/LobbyScreen';
 import { LuckyEventBanner } from './components/LuckyEventBanner';
 import { MainShopPanel } from './components/MainShopPanel';
@@ -54,6 +56,7 @@ export default function App() {
   const [room, setRoom] = useState<RoomState | null>(null);
   const [activeTab, setActiveTab] = useState<NavTab>('home');
   const [wardrobeOpen, setWardrobeOpen] = useState(false);
+  const [coupleOpen, setCoupleOpen] = useState(false);
   const [hearts, setHearts] = useState<HeartBurstEvent[]>([]);
   const [petSpeech, setPetSpeech] = useState<Partial<Record<PetId, string>>>({});
   const [petAnims, setPetAnims] = useState<Partial<Record<PetId, PetActionAnimationEvent>>>({});
@@ -248,7 +251,13 @@ export default function App() {
     <div className="h-dvh w-full bg-amber-100/70 flex justify-center overflow-hidden">
       {/* Khung Mobile Portrait gọn gàng trên cả điện thoại lẫn máy tính */}
       <div className="w-full max-w-md h-dvh bg-amber-50 shadow-2xl flex flex-col relative overflow-hidden sm:border-x-2 sm:border-amber-200">
-        <TopStatusBar room={room} myRole={session.role} onLeaveRoom={handleLeaveRoom} />
+        <JuiceEffects />
+        <TopStatusBar
+          room={room}
+          myRole={session.role}
+          onLeaveRoom={handleLeaveRoom}
+          onOpenCouple={() => setCoupleOpen(true)}
+        />
 
         {room.activeLuckyEvent && !room.activeLuckyEvent.claimed && (
           <LuckyEventBanner
@@ -263,6 +272,7 @@ export default function App() {
                     showToast(res.error || 'Không nhận được sự kiện!');
                   } else {
                     sound.playLucky();
+                    triggerCoinJuice('🍀 Lộc 12h từ Hĩm & Xí!', true);
                     showToast(`🍀 ${res.summary}`);
                   }
                 }
@@ -345,6 +355,7 @@ export default function App() {
                       showToast(res.error || 'Không mở rộng được nhà!');
                     } else {
                       sound.playPerfect();
+                      triggerCoinJuice(`🏡 Mở rộng: ${res.areaName}!`, true);
                       showToast(`🎉 Đã mở rộng: ${res.areaName}!`);
                     }
                   }
@@ -455,6 +466,22 @@ export default function App() {
                 }
               )
             }
+            onCraft={(recipeId) =>
+              socket.emit(
+                'farm:craft',
+                { recipeId },
+                (res: { ok: boolean; error?: string; productName?: string }) => {
+                  if (!res.ok) {
+                    sound.playAlert();
+                    showToast(res.error || 'Chưa đủ nguyên liệu!');
+                  } else {
+                    sound.playPerfect(2);
+                    triggerCoinJuice(`🍰 +1 ${res.productName}!`, true);
+                    showToast(`🍰 Đã chế biến +1 ${res.productName} vào Kho Chợ!`);
+                  }
+                }
+              )
+            }
             onSellProduce={(produceId, quantity) =>
               socket.emit(
                 'farm:sell',
@@ -463,6 +490,10 @@ export default function App() {
                   if (!res.ok) showToast(res.error || 'Không bán được!');
                   else {
                     sound.playCashRegister();
+                    triggerCoinJuice(
+                      `+${Math.round((res.proceeds || 0) / 1000)}k 🌾`,
+                      (res.ratePct || 0) >= 15
+                    );
                     showToast(
                       `💸 Bán thành công +${res.proceeds?.toLocaleString('vi-VN')}đ (${
                         (res.ratePct || 0) >= 0 ? `+${res.ratePct}%` : `${res.ratePct}%`
@@ -598,10 +629,20 @@ export default function App() {
                 socket.emit(
                   'shop:sell_order',
                   { shopModel, customerId, requiredItemIds, offeredItems },
-                  (res: { ok: boolean; isPerfect?: boolean; perfectMultiplier?: number }) => {
+                  (res: { ok: boolean; isPerfect?: boolean; perfectMultiplier?: number; earned?: number }) => {
                     if (res.ok) {
-                      if (res.isPerfect) sound.playPerfect(res.perfectMultiplier || 1);
-                      else sound.playCashRegister();
+                      if (res.isPerfect) {
+                        sound.playPerfect(res.perfectMultiplier || 1);
+                        triggerCoinJuice(
+                          res.perfectMultiplier && res.perfectMultiplier > 1
+                            ? `🌟 PERFECT x${res.perfectMultiplier}! +${Math.round((res.earned || 0) / 1000)}k`
+                            : `✨ PERFECT! +${Math.round((res.earned || 0) / 1000)}k`,
+                          true
+                        );
+                      } else {
+                        sound.playCashRegister();
+                        if (res.earned) triggerCoinJuice(`+${Math.round(res.earned / 1000)}k 🪙`);
+                      }
                     } else {
                       sound.playAlert();
                     }
@@ -682,10 +723,36 @@ export default function App() {
             role={session.role}
             displayName={room.players[session.role].displayName}
             outfit={room.players[session.role].outfit}
+            wallet={room.players[session.role].wallet}
+            sharedFund={room.sharedFund}
             onUpdateOutfit={(partial) => socket.emit('player:outfit', partial)}
+            onBuyFashion={(item, payFrom) =>
+              socket.emit(
+                'player:buy_fashion',
+                {
+                  itemId: item.id,
+                  slot: item.slot,
+                  price: item.price,
+                  itemName: item.name,
+                  payFrom,
+                },
+                (res: { ok: boolean; error?: string }) => {
+                  if (!res.ok) {
+                    sound.playAlert();
+                    showToast(res.error || 'Không mua được trang phục!');
+                  } else {
+                    sound.playPerfect(2);
+                    triggerCoinJuice(`🛍️ Đã sắm ${item.name}!`, true);
+                    showToast(`🛍️ Đã mua & mặc "${item.name}"!`);
+                  }
+                }
+              )
+            }
             onClose={() => setWardrobeOpen(false)}
           />
         )}
+
+        {coupleOpen && <CoupleModal room={room} onClose={() => setCoupleOpen(false)} />}
       </div>
     </div>
   );

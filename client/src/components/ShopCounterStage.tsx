@@ -74,6 +74,39 @@ export const ShopCounterStage: React.FC<ShopCounterStageProps> = ({
       />
       <div className="absolute inset-x-0 top-0 h-14 bg-gradient-to-b from-[#fffaf2]/65 to-transparent pointer-events-none" />
 
+      {/* Cánh hoa bay nhẹ ở Tiệm Hoa Tươi */}
+      {isFlower && (
+        <div className="absolute inset-0 pointer-events-none overflow-hidden z-[4]">
+          {[
+            { left: '14%', emoji: '🌸', dur: 5.5, delay: 0 },
+            { left: '38%', emoji: '🌼', dur: 6.4, delay: 1.3 },
+            { left: '66%', emoji: '🌸', dur: 5.8, delay: 2.1 },
+            { left: '84%', emoji: '🌷', dur: 6.8, delay: 0.7 },
+          ].map((petal, idx) => (
+            <motion.span
+              key={idx}
+              initial={{ y: -16, x: 0, opacity: 0, rotate: 0 }}
+              animate={{
+                y: [0, 175],
+                x: [0, 14, -10, 8],
+                opacity: [0, 0.85, 0.85, 0],
+                rotate: [0, 180],
+              }}
+              transition={{
+                repeat: Infinity,
+                duration: petal.dur,
+                delay: petal.delay,
+                ease: 'linear',
+              }}
+              style={{ left: petal.left, top: 0 }}
+              className="absolute text-xs"
+            >
+              {petal.emoji}
+            </motion.span>
+          ))}
+        </div>
+      )}
+
       {/* Biển hiệu tiệm */}
       <div className="relative z-10 flex justify-center pt-2 pointer-events-none">
         <span className="px-3 py-0.5 rounded-full bg-[#fffaf2]/95 border border-[#d6ba9e] text-[10px] font-black text-[#6b5244] shadow-xs">
@@ -92,7 +125,24 @@ export const ShopCounterStage: React.FC<ShopCounterStageProps> = ({
             transition={{ type: 'spring', stiffness: 115, damping: 16 }}
             className="absolute left-3.5 bottom-[30%] z-10 flex items-end gap-1.5"
           >
-            <div className="flex flex-col items-center">
+            <div className="flex flex-col items-center relative">
+              {/* Biểu cảm trực tiếp trên đầu NPC khách hàng */}
+              <motion.span
+                key={`${visitKey}-${celebration?.tone || 'wait'}`}
+                initial={{ scale: 0.5, y: 6, opacity: 0 }}
+                animate={{ scale: 1, y: 0, opacity: 1 }}
+                className="absolute -top-2 right-1 z-20 w-7 h-7 rounded-full bg-white/95 border border-[#dfc5aa] shadow-xs flex items-center justify-center text-sm"
+              >
+                {celebration?.tone === 'perfect'
+                  ? '🤩'
+                  : celebration?.tone === 'good'
+                    ? '😊'
+                    : celebration?.tone === 'miss'
+                      ? '😅'
+                      : customer.perfectStreak >= 1
+                        ? '🥰'
+                        : '🤔'}
+              </motion.span>
               <div className="animate-float-slow">
                 <FashionChibiAvatar
                   role="female"

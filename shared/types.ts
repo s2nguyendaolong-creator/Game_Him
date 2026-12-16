@@ -16,6 +16,10 @@ export interface AvatarOutfit {
   top: string; // VD: 'basics_top1', 'basics_topB_1', 'basics_topC_1'
   bottom: string; // VD: 'basics_bottom1', 'basics_bottomB_1', 'basics_bottomC_1'
   shoes: string; // VD: 'basics_shoes1'..'basics_shoes5'
+  themeSet?: string; // Trang phục chủ đề (Đồ đôi, Đồng phục nghề, Lễ hội...)
+  hat?: string; // Mũ / Bờm / Khăn đóng / Kính
+  prop?: string; // Phụ kiện cầm tay / đeo kèm
+  ownedItems?: string[]; // Danh sách ID món thời trang đã mua bằng tiền game
 }
 
 export interface PlayerState {

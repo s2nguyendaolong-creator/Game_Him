@@ -5,7 +5,17 @@ import type { CharacterRole, HeartBurstEvent, PetActionAnimationEvent, PetId, Ro
 import { FURNITURE_CATALOG } from '../data/furnitureCatalog';
 import { HOUSE_EXPANSION_PLANS } from '../data/houseExpansions';
 import { AdorableLivingRoomBg } from './AdorableLivingRoomBg';
-import { FemaleChibi, HimCorgiSprite, MaleChibi, XiPoodleSprite } from './ChibiSprites';
+import { FemaleChibi, HimCorgiSprite, MaleChibi, XiPoodleSprite, type PetMood } from './ChibiSprites';
+import { loadPetAccessories, onPetAccessoryChange, type PetAccessoryId } from '../services/petAccessories';
+import { sound } from '../services/sound';
+import {
+  getTimeOfDayLabel,
+  loadTimeOfDayMode,
+  nextTimeOfDayMode,
+  resolveTimeOfDay,
+  saveTimeOfDayMode,
+  type TimeOfDayMode,
+} from '../utils/timeOfDay';
 
 interface HomeSceneProps {
   room: RoomState;
@@ -50,6 +60,28 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
   const [expandModalOpen, setExpandModalOpen] = useState(false);
   const [modalTab, setModalTab] = useState<'expand' | 'decor'>('expand');
   const [movingFurnitureId, setMovingFurnitureId] = useState<string | null>(null);
+  const [timeMode, setTimeMode] = useState<TimeOfDayMode>(() => loadTimeOfDayMode());
+  const [, setTimeTick] = useState(0);
+  const [petAcc, setPetAcc] = useState<Record<PetId, PetAccessoryId>>(() => loadPetAccessories());
+
+  useEffect(() => {
+    const unsub = onPetAccessoryChange(setPetAcc);
+    const t = window.setInterval(() => setTimeTick((n) => n + 1), 60_000);
+    return () => {
+      unsub();
+      window.clearInterval(t);
+    };
+  }, []);
+
+  const timeOfDay = resolveTimeOfDay(timeMode);
+  const timeBadge = getTimeOfDayLabel(timeMode, timeOfDay);
+
+  const handleCycleTime = () => {
+    sound.playPop();
+    const next = nextTimeOfDayMode(timeMode);
+    setTimeMode(next);
+    saveTimeOfDayMode(next);
+  };
 
   // Tự động căn giữa vào Phòng Khách khi mở game
   useEffect(() => {
@@ -157,6 +189,15 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
         </button>
         <button
           type="button"
+          onClick={handleCycleTime}
+          title="Đổi khung giờ Sáng / Chiều / Tối (đang ở chế độ Tự động hoặc Thủ công)"
+          className="pointer-events-auto bg-[#fffaf2]/92 backdrop-blur-xs border-2 border-[#e4cfba] rounded-full px-2.5 py-1 shadow-xs flex items-center gap-1 text-[10px] font-black text-[#6b5244] active:scale-95 transition"
+        >
+          <span>{timeBadge.emoji}</span>
+          <span>{timeMode === 'auto' ? timeBadge.label : `${timeBadge.label}*`}</span>
+        </button>
+        <button
+          type="button"
           onClick={onOpenPetCare}
           className={`pointer-events-auto bg-[#fffaf2]/92 backdrop-blur-xs border-2 rounded-full px-3 py-1 shadow-xs flex items-center gap-1.5 text-[11px] font-extrabold active:scale-95 transition ${
             xi.healthStatus === 'sick'
@@ -204,7 +245,43 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
           style={{ width: `${WORLD_WIDTH}px` }}
           className="relative h-full select-none"
         >
-          <AdorableLivingRoomBg houseLevel={room.houseLevel} />
+          <AdorableLivingRoomBg houseLevel={room.houseLevel} timeOfDay={timeOfDay} />
+
+          {/* Hiệu ứng hạt nắng lấp lánh (Sáng/Chiều) hoặc đom đóm ấm áp (Tối) */}
+          <div className="absolute inset-0 pointer-events-none overflow-hidden z-[5]">
+            {[
+              { left: '36%', top: '28%', delay: 0, dur: 4.2 },
+              { left: '44%', top: '42%', delay: 1.1, dur: 5.0 },
+              { left: '52%', top: '34%', delay: 0.6, dur: 4.6 },
+              { left: '66%', top: '38%', delay: 1.8, dur: 5.4 },
+              { left: '84%', top: '30%', delay: 0.9, dur: 4.8 },
+              { left: '18%', top: '44%', delay: 1.4, dur: 5.2 },
+            ].map((p, idx) => (
+              <motion.span
+                key={idx}
+                initial={{ opacity: 0.15, y: 0 }}
+                animate={{
+                  opacity: timeOfDay === 'night' ? [0.15, 0.85, 0.15] : [0.1, 0.55, 0.1],
+                  y: [-8, 8, -8],
+                  x: [-4, 4, -4],
+                }}
+                transition={{
+                  repeat: Infinity,
+                  duration: p.dur,
+                  delay: p.delay,
+                  ease: 'easeInOut',
+                }}
+                style={{ left: p.left, top: p.top }}
+                className={`absolute rounded-full ${
+                  timeOfDay === 'night'
+                    ? 'w-1.5 h-1.5 bg-amber-200 shadow-[0_0_8px_2px_rgba(253,230,138,0.85)]'
+                    : timeOfDay === 'sunset'
+                      ? 'w-2 h-2 bg-orange-200/80 blur-[0.5px]'
+                      : 'w-2 h-2 bg-amber-100/90 blur-[0.5px]'
+                }`}
+              />
+            ))}
+          </div>
 
           {/* Các món nội thất người chơi đã mua & đặt tự do trong nhà */}
           {room.furniture.map((placement) => {
@@ -314,9 +391,23 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
               }`}
             >
               {male.displayName} {myRole === 'male' ? '(Bạn)' : ''}
+              {male.injured ? ' 🩹' : male.energy < 20 ? ' 💦' : ''}
             </span>
             <div className={male.online ? 'animate-float-slow' : 'opacity-60 grayscale-[35%]'}>
-              <MaleChibi size={106} facing={male.facing} outfit={male.outfit} />
+              <MaleChibi
+                size={106}
+                facing={male.facing}
+                outfit={male.outfit}
+                expression={
+                  male.injured
+                    ? 'injured'
+                    : male.energy < 20
+                      ? 'tired'
+                      : hearts.length > 0
+                        ? 'joy'
+                        : 'normal'
+                }
+              />
             </div>
           </motion.div>
 
@@ -335,9 +426,23 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
               }`}
             >
               {female.displayName} {myRole === 'female' ? '(Bạn)' : ''}
+              {female.injured ? ' 🩹' : female.energy < 20 ? ' 💦' : ''}
             </span>
             <div className={female.online ? 'animate-float-slow' : 'opacity-60 grayscale-[35%]'}>
-              <FemaleChibi size={106} facing={female.facing} outfit={female.outfit} />
+              <FemaleChibi
+                size={106}
+                facing={female.facing}
+                outfit={female.outfit}
+                expression={
+                  female.injured
+                    ? 'injured'
+                    : female.energy < 20
+                      ? 'tired'
+                      : hearts.length > 0
+                        ? 'joy'
+                        : 'normal'
+                }
+              />
             </div>
           </motion.div>
 
@@ -404,7 +509,22 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
                   : ''
               }
             >
-              <HimCorgiSprite size={58} facing={him.facing} />
+              <HimCorgiSprite
+                size={60}
+                facing={him.facing}
+                accessory={petAcc.him}
+                mood={
+                  (him.healthStatus === 'sick' || him.healthStatus === 'anorexia'
+                    ? 'sick'
+                    : petAnims.him
+                      ? 'eat'
+                      : petSpeech.him
+                        ? 'happy'
+                        : timeOfDay === 'night'
+                          ? 'sleep'
+                          : 'idle') as PetMood
+                }
+              />
             </div>
 
             {/* Bát thức ăn / Bát nước hiện ngay trước chân khi Hĩm đang ăn/uống */}
@@ -488,7 +608,22 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
                   : ''
               }
             >
-              <XiPoodleSprite size={54} facing={xi.facing} />
+              <XiPoodleSprite
+                size={54}
+                facing={xi.facing}
+                accessory={petAcc.xi}
+                mood={
+                  (xi.healthStatus === 'sick' || xi.healthStatus === 'anorexia'
+                    ? 'sick'
+                    : petAnims.xi
+                      ? 'eat'
+                      : petSpeech.xi
+                        ? 'happy'
+                        : timeOfDay === 'night'
+                          ? 'sleep'
+                          : 'idle') as PetMood
+                }
+              />
             </div>
 
             <AnimatePresence>
