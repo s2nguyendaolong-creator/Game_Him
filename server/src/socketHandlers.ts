@@ -1,0 +1,737 @@
+import crypto from 'node:crypto';
+import type { Server, Socket } from 'socket.io';
+import type {
+  ActiveJobStartResponse,
+  AvatarOutfit,
+  CharacterRole,
+  HeartBurstEvent,
+  JobCompleteResponse,
+  JoinRoomPayload,
+  MainShopModel,
+  PetActionAnimationEvent,
+  PetId,
+} from '../../shared/types.js';
+import {
+  buyAnimalPen,
+  collectAnimalProduce,
+  expandFarmPlots,
+  feedAnimal,
+  getOrRefreshFarmRates,
+  harvestPlot,
+  plantCrop,
+  sellFarmProduce,
+} from './farmService.js';
+import {
+  completeJobSession,
+  healInjuredPlayer,
+  restAtHome,
+  startJobSession,
+} from './jobService.js';
+import {
+  buyShopStock,
+  getOrRefreshMarketPrices,
+  liquidateShopStock,
+  selectMainShopModel,
+  sellShopOrder,
+} from './mainShopService.js';
+import {
+  careForPet,
+  checkAndSpawnLuckyEvent,
+  claimLuckyEvent,
+  giveWaterToPet,
+  PET_CARE_CATALOG,
+  playTogetherWithPet,
+  simulatePetStress,
+  treatSickPet,
+} from './petService.js';
+import {
+  addChatMessage,
+  buyAndPlaceFurniture,
+  contributeToSharedFund,
+  expandHouse,
+  getRoomState,
+  moveFurniturePlacement,
+  patPet,
+  removeFurniturePlacement,
+  roomExists,
+  updatePlayerDisplayName,
+  updatePlayerOutfit,
+  updatePlayerPosition,
+  wanderPets,
+} from './roomService.js';
+
+interface SocketSession {
+  roomCode: string;
+  role: CharacterRole;
+}
+
+const roomPresence = new Map<string, Map<CharacterRole, Set<string>>>();
+const socketSessions = new Map<string, SocketSession>();
+
+export function getOnlineRoles(roomCode: string): Set<CharacterRole> {
+  const code = roomCode.toUpperCase();
+  const roles = new Set<CharacterRole>();
+  const map = roomPresence.get(code);
+  if (!map) return roles;
+  for (const [role, sockets] of map.entries()) {
+    if (sockets.size > 0) roles.add(role);
+  }
+  return roles;
+}
+
+function addPresence(roomCode: string, role: CharacterRole, socketId: string): void {
+  if (!roomPresence.has(roomCode)) {
+    roomPresence.set(roomCode, new Map());
+  }
+  const roleMap = roomPresence.get(roomCode)!;
+  if (!roleMap.has(role)) {
+    roleMap.set(role, new Set());
+  }
+  roleMap.get(role)!.add(socketId);
+}
+
+function removePresence(roomCode: string, role: CharacterRole, socketId: string): void {
+  const roleMap = roomPresence.get(roomCode);
+  if (!roleMap) return;
+  const set = roleMap.get(role);
+  if (set) {
+    set.delete(socketId);
+    if (set.size === 0) roleMap.delete(role);
+  }
+  if (roleMap.size === 0) {
+    roomPresence.delete(roomCode);
+  }
+}
+
+export function registerSocketHandlers(io: Server): void {
+  setInterval(() => {
+    for (const roomCode of roomPresence.keys()) {
+      const updatedPets = wanderPets(roomCode);
+      if (updatedPets) {
+        io.to(roomCode).emit('pets:updated', updatedPets);
+      }
+    }
+  }, 4500);
+
+  // Đồng bộ hồi năng lượng 1 phút = +1⚡ tự động lên cả 2 máy đang mở game
+  setInterval(() => {
+    for (const roomCode of roomPresence.keys()) {
+      const state = getRoomState(roomCode, getOnlineRoles(roomCode));
+      if (state) io.to(roomCode).emit('room:state', state);
+    }
+  }, 15000);
+
+  io.on('connection', (socket: Socket) => {
+    socket.on(
+      'room:join',
+      (
+        payload: JoinRoomPayload,
+        ack?: (res: { ok: boolean; error?: string; state?: ReturnType<typeof getRoomState> }) => void
+      ) => {
+        const roomCode = payload.roomCode?.trim().toUpperCase();
+        const role = payload.role;
+
+        if (!roomCode || !roomExists(roomCode)) {
+          ack?.({ ok: false, error: 'Không tìm thấy mã phòng này! Hãy kiểm tra lại nhé.' });
+          return;
+        }
+        if (role !== 'male' && role !== 'female') {
+          ack?.({ ok: false, error: 'Vai trò nhân vật không hợp lệ.' });
+          return;
+        }
+
+        const prev = socketSessions.get(socket.id);
+        if (prev) {
+          socket.leave(prev.roomCode);
+          removePresence(prev.roomCode, prev.role, socket.id);
+        }
+
+        updatePlayerDisplayName(roomCode, role, payload.displayName);
+        socket.join(roomCode);
+        socketSessions.set(socket.id, { roomCode, role });
+        addPresence(roomCode, role, socket.id);
+
+        const state = getRoomState(roomCode, getOnlineRoles(roomCode));
+        if (!state) {
+          ack?.({ ok: false, error: 'Không tải được dữ liệu phòng.' });
+          return;
+        }
+
+        io.to(roomCode).emit('room:state', state);
+        ack?.({ ok: true, state });
+      }
+    );
+
+    socket.on('player:move', (pos: { x: number; y: number }) => {
+      const session = socketSessions.get(socket.id);
+      if (!session) return;
+      const updated = updatePlayerPosition(session.roomCode, session.role, pos.x, pos.y);
+      io.to(session.roomCode).emit('player:moved', {
+        role: session.role,
+        pos: { x: updated.x, y: updated.y },
+        facing: updated.facing,
+      });
+    });
+
+    socket.on('player:outfit', (partial: Partial<AvatarOutfit>) => {
+      const session = socketSessions.get(socket.id);
+      if (!session || !partial || typeof partial !== 'object') return;
+      const outfit = updatePlayerOutfit(session.roomCode, session.role, partial);
+      io.to(session.roomCode).emit('player:outfit_updated', {
+        role: session.role,
+        outfit,
+      });
+    });
+
+    socket.on('player:chat', (payload: { text: string }) => {
+      const session = socketSessions.get(socket.id);
+      if (!session || !payload.text?.trim()) return;
+      const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
+      if (!state) return;
+
+      const senderName = state.players[session.role].displayName;
+      const msg = addChatMessage(session.roomCode, session.role, senderName, payload.text, 'chat');
+      io.to(session.roomCode).emit('chat:message', msg);
+    });
+
+    socket.on('player:heart', () => {
+      const session = socketSessions.get(socket.id);
+      if (!session) return;
+      const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
+      if (!state) return;
+
+      const me = state.players[session.role];
+      const burst: HeartBurstEvent = {
+        id: crypto.randomUUID(),
+        fromRole: session.role,
+        x: me.pos.x,
+        y: me.pos.y,
+      };
+      io.to(session.roomCode).emit('heart:burst', burst);
+    });
+
+    socket.on('pet:pat', (payload: { petId: PetId }) => {
+      const session = socketSessions.get(socket.id);
+      if (!session) return;
+      const updatedPet = patPet(session.roomCode, payload.petId);
+      if (!updatedPet) return;
+      io.to(session.roomCode).emit('pet:patted', {
+        pet: updatedPet,
+        byRole: session.role,
+      });
+    });
+
+    socket.on(
+      'fund:contribute',
+      (payload: { amount: number }, ack?: (res: { ok: boolean; error?: string }) => void) => {
+        const session = socketSessions.get(socket.id);
+        if (!session) return;
+        const result = contributeToSharedFund(session.roomCode, session.role, payload.amount);
+        if (!result.ok) {
+          ack?.(result);
+          return;
+        }
+        const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
+        if (state) io.to(session.roomCode).emit('room:state', state);
+        ack?.({ ok: true });
+      }
+    );
+
+    socket.on(
+      'house:expand',
+      (ack?: (res: { ok: boolean; error?: string; newLevel?: number; areaName?: string }) => void) => {
+        const session = socketSessions.get(socket.id);
+        if (!session) return;
+        const result = expandHouse(session.roomCode, session.role);
+        if (!result.ok) {
+          ack?.(result);
+          return;
+        }
+        const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
+        if (state) io.to(session.roomCode).emit('room:state', state);
+        ack?.(result);
+      }
+    );
+
+    // ===== GIAI ĐOẠN 2: CHĂM SÓC HĨM XÍ, UỐNG NƯỚC, CHƠI ĐÔI, BÁC SĨ THÚ Y & SỰ KIỆN 12H =====
+    socket.on(
+      'pet:care',
+      (
+        payload: { petId: PetId; itemId: string; payFrom: 'shared' | 'wallet' },
+        ack?: (res: { ok: boolean; error?: string; message?: string }) => void
+      ) => {
+        const session = socketSessions.get(socket.id);
+        if (!session) return;
+        const result = careForPet(
+          session.roomCode,
+          payload.petId,
+          payload.itemId,
+          session.role,
+          payload.payFrom || 'shared'
+        );
+        if (!result.ok) {
+          ack?.(result);
+          return;
+        }
+        const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
+        if (state) io.to(session.roomCode).emit('room:state', state);
+
+        const def = PET_CARE_CATALOG[payload.itemId];
+        if (def && def.category === 'food') {
+          const anim: PetActionAnimationEvent = {
+            id: crypto.randomUUID(),
+            petId: payload.petId,
+            actionType: 'eat',
+            byRole: session.role,
+            itemEmoji:
+              payload.itemId === 'food_wagyu' ? '🥩' : payload.itemId === 'food_pate' ? '🐟' : '🥣',
+            speech: payload.petId === 'him' ? 'Nham nham! Ngon quá 🍖' : 'Chóp chép! Thơm quá 🥣',
+          };
+          io.to(session.roomCode).emit('pet:animation', anim);
+        }
+        ack?.(result);
+      }
+    );
+
+    socket.on(
+      'pet:drink',
+      (
+        payload: { petId: PetId },
+        ack?: (res: { ok: boolean; error?: string; message?: string }) => void
+      ) => {
+        const session = socketSessions.get(socket.id);
+        if (!session) return;
+        const result = giveWaterToPet(session.roomCode, payload.petId, session.role);
+        if (!result.ok) {
+          ack?.(result);
+          return;
+        }
+        const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
+        if (state) io.to(session.roomCode).emit('room:state', state);
+
+        const anim: PetActionAnimationEvent = {
+          id: crypto.randomUUID(),
+          petId: payload.petId,
+          actionType: 'drink',
+          byRole: session.role,
+          itemEmoji: '💧',
+          speech: payload.petId === 'him' ? 'Ực ực! Mát quá 💧' : 'Chẹp chẹp! Đã khát 🫧',
+        };
+        io.to(session.roomCode).emit('pet:animation', anim);
+        ack?.(result);
+      }
+    );
+
+    socket.on(
+      'pet:play_together',
+      (
+        payload: { petId: PetId },
+        ack?: (res: { ok: boolean; completed?: boolean; message: string }) => void
+      ) => {
+        const session = socketSessions.get(socket.id);
+        if (!session) return;
+        const result = playTogetherWithPet(
+          session.roomCode,
+          payload.petId,
+          session.role,
+          getOnlineRoles(session.roomCode)
+        );
+        const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
+        if (state) io.to(session.roomCode).emit('room:state', state);
+        ack?.(result);
+      }
+    );
+
+    socket.on(
+      'pet:vet_treat',
+      (
+        payload: { petId: PetId },
+        ack?: (res: { ok: boolean; error?: string; cost?: number; nextCost?: number }) => void
+      ) => {
+        const session = socketSessions.get(socket.id);
+        if (!session) return;
+        const result = treatSickPet(session.roomCode, payload.petId, session.role);
+        if (!result.ok) {
+          ack?.(result);
+          return;
+        }
+        const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
+        if (state) io.to(session.roomCode).emit('room:state', state);
+        ack?.(result);
+      }
+    );
+
+    socket.on(
+      'lucky:claim',
+      (
+        payload: { eventId: string },
+        ack?: (res: { ok: boolean; error?: string; summary?: string }) => void
+      ) => {
+        const session = socketSessions.get(socket.id);
+        if (!session) return;
+        const result = claimLuckyEvent(session.roomCode, payload.eventId, session.role);
+        if (!result.ok) {
+          ack?.(result);
+          return;
+        }
+        const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
+        if (state) io.to(session.roomCode).emit('room:state', state);
+        ack?.(result);
+      }
+    );
+
+    socket.on('lucky:trigger_test', (ack?: (res: { ok: boolean }) => void) => {
+      const session = socketSessions.get(socket.id);
+      if (!session) return;
+      checkAndSpawnLuckyEvent(session.roomCode, true);
+      const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
+      if (state) io.to(session.roomCode).emit('room:state', state);
+      ack?.({ ok: true });
+    });
+
+    socket.on(
+      'pet:simulate_stress_test',
+      (payload: { petId: PetId }, ack?: (res: { ok: boolean; status: string }) => void) => {
+        const session = socketSessions.get(socket.id);
+        if (!session) return;
+        const res = simulatePetStress(session.roomCode, payload.petId);
+        const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
+        if (state) io.to(session.roomCode).emit('room:state', state);
+        ack?.(res);
+      }
+    );
+
+    // ===== GIAI ĐOẠN 3: CÔNG VIỆC, KPI, NĂNG LƯỢNG & MINI-GAME =====
+    socket.on(
+      'job:start',
+      (
+        payload: { jobId: string; isMystery?: boolean; fastMode?: boolean },
+        ack?: (res: ActiveJobStartResponse) => void
+      ) => {
+        const session = socketSessions.get(socket.id);
+        if (!session) return;
+        const result = startJobSession(
+          session.roomCode,
+          session.role,
+          payload.jobId,
+          Boolean(payload.isMystery),
+          Boolean(payload.fastMode)
+        );
+        const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
+        if (state) io.to(session.roomCode).emit('room:state', state);
+        ack?.(result);
+      }
+    );
+
+    socket.on(
+      'job:complete',
+      (
+        payload: { sessionId: string; score: number; hitRate?: number },
+        ack?: (res: JobCompleteResponse) => void
+      ) => {
+        const session = socketSessions.get(socket.id);
+        if (!session) return;
+        const result = completeJobSession(
+          payload.sessionId,
+          Math.max(0, Math.floor(payload.score)),
+          Number(payload.hitRate || 0)
+        );
+        const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
+        if (state) io.to(session.roomCode).emit('room:state', state);
+        ack?.(result);
+      }
+    );
+
+    socket.on(
+      'player:heal',
+      (
+        payload: { payFrom: 'wallet' | 'shared' },
+        ack?: (res: { ok: boolean; error?: string; cost?: number }) => void
+      ) => {
+        const session = socketSessions.get(socket.id);
+        if (!session) return;
+        const result = healInjuredPlayer(session.roomCode, session.role, payload.payFrom || 'wallet');
+        const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
+        if (state) io.to(session.roomCode).emit('room:state', state);
+        ack?.(result);
+      }
+    );
+
+    // ===== CÔNG VIỆC CHÍNH: TIỆM HOA TƯƠI & TIỆM TẠP HÓA (KIỂU CƠ NGƠI DÌ ÚT) =====
+    socket.on(
+      'shop:select_model',
+      (payload: { model: MainShopModel }, ack?: (res: { ok: boolean; error?: string }) => void) => {
+        const session = socketSessions.get(socket.id);
+        if (!session) return;
+        const result = selectMainShopModel(session.roomCode, payload.model, session.role);
+        const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
+        if (state) io.to(session.roomCode).emit('room:state', state);
+        ack?.(result);
+      }
+    );
+
+    socket.on(
+      'shop:buy_stock',
+      (
+        payload: { itemId: string; quantity: number; payFrom: 'shared' | 'wallet' },
+        ack?: (res: { ok: boolean; error?: string; totalCost?: number; discountApplied?: boolean }) => void
+      ) => {
+        const session = socketSessions.get(socket.id);
+        if (!session) return;
+        const result = buyShopStock(
+          session.roomCode,
+          payload.itemId,
+          payload.quantity,
+          session.role,
+          payload.payFrom || 'shared'
+        );
+        const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
+        if (state) io.to(session.roomCode).emit('room:state', state);
+        ack?.(result);
+      }
+    );
+
+    socket.on(
+      'shop:sell_order',
+      (
+        payload: {
+          shopModel: MainShopModel;
+          customerId: string;
+          requiredItemIds: string[];
+          offeredItems: { itemId: string; qty: number }[];
+        },
+        ack?: (res: ReturnType<typeof sellShopOrder>) => void
+      ) => {
+        const session = socketSessions.get(socket.id);
+        if (!session) return;
+        const preState = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
+        const antiTheft = preState?.antiTheftRate ?? 80;
+        const result = sellShopOrder(
+          session.roomCode,
+          payload.shopModel,
+          payload.customerId,
+          payload.requiredItemIds,
+          payload.offeredItems,
+          session.role,
+          antiTheft
+        );
+        const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
+        if (state) io.to(session.roomCode).emit('room:state', state);
+        ack?.(result);
+      }
+    );
+
+    socket.on(
+      'shop:liquidate',
+      (
+        payload: { shopModel: MainShopModel; itemId: string; quantity: number },
+        ack?: (res: { ok: boolean; error?: string; proceeds?: number; pnl?: number }) => void
+      ) => {
+        const session = socketSessions.get(socket.id);
+        if (!session) return;
+        const result = liquidateShopStock(
+          session.roomCode,
+          payload.shopModel,
+          payload.itemId,
+          payload.quantity,
+          session.role
+        );
+        const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
+        if (state) io.to(session.roomCode).emit('room:state', state);
+        ack?.(result);
+      }
+    );
+
+    socket.on('shop:refresh_market', (ack?: (res: { ok: boolean }) => void) => {
+      const session = socketSessions.get(socket.id);
+      if (!session) return;
+      getOrRefreshMarketPrices(session.roomCode, true);
+      const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
+      if (state) io.to(session.roomCode).emit('room:state', state);
+      ack?.({ ok: true });
+    });
+
+    // ===== TRANG TRÍ NỘI THẤT TỰ DO TRONG NHÀ =====
+    socket.on(
+      'furniture:buy',
+      (
+        payload: { furnitureId: string; x: number; y: number },
+        ack?: (res: { ok: boolean; error?: string; placementId?: string }) => void
+      ) => {
+        const session = socketSessions.get(socket.id);
+        if (!session) return;
+        const result = buyAndPlaceFurniture(
+          session.roomCode,
+          payload.furnitureId,
+          payload.x,
+          payload.y,
+          session.role
+        );
+        const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
+        if (state) io.to(session.roomCode).emit('room:state', state);
+        ack?.(result);
+      }
+    );
+
+    socket.on(
+      'furniture:move',
+      (payload: { placementId: string; x: number; y: number }) => {
+        const session = socketSessions.get(socket.id);
+        if (!session) return;
+        moveFurniturePlacement(session.roomCode, payload.placementId, payload.x, payload.y);
+        const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
+        if (state) io.to(session.roomCode).emit('room:state', state);
+      }
+    );
+
+    socket.on('furniture:remove', (payload: { placementId: string }) => {
+      const session = socketSessions.get(socket.id);
+      if (!session) return;
+      removeFurniturePlacement(session.roomCode, payload.placementId);
+      const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
+      if (state) io.to(session.roomCode).emit('room:state', state);
+    });
+
+    // ===== NÔNG TRẠI KIỂU HAY DAY (TRỒNG CÂY, GIA SÚC & CHỢ NÔNG SẢN TỈ GIÁ) =====
+    socket.on(
+      'farm:plant',
+      (
+        payload: { plotIndex: number; cropId: string; payFrom: 'shared' | 'wallet' },
+        ack?: (res: { ok: boolean; error?: string; message?: string }) => void
+      ) => {
+        const session = socketSessions.get(socket.id);
+        if (!session) return;
+        const result = plantCrop(
+          session.roomCode,
+          payload.plotIndex,
+          payload.cropId,
+          session.role,
+          payload.payFrom || 'shared'
+        );
+        const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
+        if (state) io.to(session.roomCode).emit('room:state', state);
+        ack?.(result);
+      }
+    );
+
+    socket.on(
+      'farm:harvest',
+      (
+        payload: { plotIndex: number },
+        ack?: (res: { ok: boolean; error?: string; cropName?: string; yieldQty?: number }) => void
+      ) => {
+        const session = socketSessions.get(socket.id);
+        if (!session) return;
+        const result = harvestPlot(session.roomCode, payload.plotIndex);
+        const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
+        if (state) io.to(session.roomCode).emit('room:state', state);
+        ack?.(result);
+      }
+    );
+
+    socket.on(
+      'farm:expand_plots',
+      (ack?: (res: { ok: boolean; error?: string; newCount?: number }) => void) => {
+        const session = socketSessions.get(socket.id);
+        if (!session) return;
+        const result = expandFarmPlots(session.roomCode, session.role);
+        const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
+        if (state) io.to(session.roomCode).emit('room:state', state);
+        ack?.(result);
+      }
+    );
+
+    socket.on(
+      'farm:buy_animal',
+      (
+        payload: { animalType: 'chicken' | 'cow' | 'sheep' },
+        ack?: (res: { ok: boolean; error?: string; name?: string }) => void
+      ) => {
+        const session = socketSessions.get(socket.id);
+        if (!session) return;
+        const result = buyAnimalPen(session.roomCode, payload.animalType, session.role);
+        const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
+        if (state) io.to(session.roomCode).emit('room:state', state);
+        ack?.(result);
+      }
+    );
+
+    socket.on(
+      'farm:feed_animal',
+      (
+        payload: { animalType: 'chicken' | 'cow' | 'sheep' },
+        ack?: (res: { ok: boolean; error?: string; message?: string }) => void
+      ) => {
+        const session = socketSessions.get(socket.id);
+        if (!session) return;
+        const result = feedAnimal(session.roomCode, payload.animalType);
+        const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
+        if (state) io.to(session.roomCode).emit('room:state', state);
+        ack?.(result);
+      }
+    );
+
+    socket.on(
+      'farm:collect_animal',
+      (
+        payload: { animalType: 'chicken' | 'cow' | 'sheep' },
+        ack?: (res: { ok: boolean; error?: string; produceName?: string; yieldQty?: number }) => void
+      ) => {
+        const session = socketSessions.get(socket.id);
+        if (!session) return;
+        const result = collectAnimalProduce(session.roomCode, payload.animalType);
+        const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
+        if (state) io.to(session.roomCode).emit('room:state', state);
+        ack?.(result);
+      }
+    );
+
+    socket.on(
+      'farm:sell',
+      (
+        payload: { produceId: string; quantity: number },
+        ack?: (res: { ok: boolean; error?: string; proceeds?: number; pnl?: number; ratePct?: number }) => void
+      ) => {
+        const session = socketSessions.get(socket.id);
+        if (!session) return;
+        const result = sellFarmProduce(session.roomCode, payload.produceId, payload.quantity, session.role);
+        const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
+        if (state) io.to(session.roomCode).emit('room:state', state);
+        ack?.(result);
+      }
+    );
+
+    socket.on('farm:refresh_rates', (ack?: (res: { ok: boolean }) => void) => {
+      const session = socketSessions.get(socket.id);
+      if (!session) return;
+      getOrRefreshFarmRates(session.roomCode, true);
+      const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
+      if (state) io.to(session.roomCode).emit('room:state', state);
+      ack?.({ ok: true });
+    });
+
+    socket.on(
+      'player:rest',
+      (ack?: (res: { ok: boolean; error?: string; energy: number; restLeft: number }) => void) => {
+        const session = socketSessions.get(socket.id);
+        if (!session) return;
+        const result = restAtHome(session.roomCode, session.role);
+        const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
+        if (state) io.to(session.roomCode).emit('room:state', state);
+        ack?.(result);
+      }
+    );
+
+    socket.on('disconnect', () => {
+      const session = socketSessions.get(socket.id);
+      if (!session) return;
+      socketSessions.delete(socket.id);
+      removePresence(session.roomCode, session.role, socket.id);
+
+      const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
+      if (state) {
+        io.to(session.roomCode).emit('room:state', state);
+      }
+    });
+  });
+}

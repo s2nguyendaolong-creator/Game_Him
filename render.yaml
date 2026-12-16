@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: nha-cua-him-xi
+    runtime: node
+    plan: free
+    buildCommand: npm --prefix server install && npm --prefix client install && npm --prefix server run build && npm --prefix client run build
+    startCommand: node server/dist/server/src/index.js
+    envVars:
+      - key: NODE_ENV
+        value: production

@@ -1,0 +1,71 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    font-family: 'Nunito', system-ui, -apple-system, sans-serif;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes tailWag {
+  0%, 100% {
+    transform: rotate(-10deg);
+  }
+  50% {
+    transform: rotate(16deg);
+  }
+}
+
+.animate-float-slow {
+  animation: floatSlow 2.8s ease-in-out infinite;
+}
+
+.animate-tail-wag {
+  transform-origin: center;
+  animation: tailWag 0.55s ease-in-out infinite;
+}
+
+@keyframes petMunch {
+  0%, 100% {
+    transform: translateY(0px) scaleY(1) scaleX(1);
+  }
+  25% {
+    transform: translateY(3px) scaleY(0.92) scaleX(1.06);
+  }
+  50% {
+    transform: translateY(-4px) scaleY(1.05) scaleX(0.96);
+  }
+  75% {
+    transform: translateY(2px) scaleY(0.94) scaleX(1.04);
+  }
+}
+
+@keyframes petDrink {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  35% {
+    transform: translateY(5px) rotate(-6deg);
+  }
+  70% {
+    transform: translateY(1px) rotate(2deg);
+  }
+}
+
+.animate-pet-munch {
+  animation: petMunch 0.52s ease-in-out infinite;
+}
+
+.animate-pet-drink {
+  animation: petDrink 0.65s ease-in-out infinite;
+}

@@ -1,0 +1,737 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Check, ChevronLeft, ChevronRight, Droplets, Expand, Lock, ShieldCheck, Shirt, Sparkles, Trash2, Utensils, X } from 'lucide-react';
+import type { CharacterRole, HeartBurstEvent, PetActionAnimationEvent, PetId, RoomState } from '../../../shared/types';
+import { FURNITURE_CATALOG } from '../data/furnitureCatalog';
+import { HOUSE_EXPANSION_PLANS } from '../data/houseExpansions';
+import { AdorableLivingRoomBg } from './AdorableLivingRoomBg';
+import { FemaleChibi, HimCorgiSprite, MaleChibi, XiPoodleSprite } from './ChibiSprites';
+
+interface HomeSceneProps {
+  room: RoomState;
+  myRole: CharacterRole;
+  hearts: HeartBurstEvent[];
+  petSpeech: Partial<Record<PetId, string>>;
+  petAnims: Partial<Record<PetId, PetActionAnimationEvent>>;
+  onMove: (x: number, y: number) => void;
+  onPatPet: (petId: PetId) => void;
+  onQuickFeed: (petId: PetId) => void;
+  onQuickDrink: (petId: PetId) => void;
+  onOpenWardrobe: () => void;
+  onExpandHouse: () => void;
+  onOpenPetCare: () => void;
+  onBuyFurniture: (furnitureId: string, x: number, y: number) => void;
+  onMoveFurniture: (placementId: string, x: number, y: number) => void;
+  onRemoveFurniture: (placementId: string) => void;
+}
+
+const WORLD_WIDTH = 980;
+
+export const HomeScene: React.FC<HomeSceneProps> = ({
+  room,
+  myRole,
+  hearts,
+  petSpeech,
+  petAnims,
+  onMove,
+  onPatPet,
+  onQuickFeed,
+  onQuickDrink,
+  onOpenWardrobe,
+  onExpandHouse,
+  onOpenPetCare,
+  onBuyFurniture,
+  onMoveFurniture,
+  onRemoveFurniture,
+}) => {
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const dragStateRef = useRef({ active: false, startX: 0, startScrollLeft: 0, moved: false });
+  const [tapRipple, setTapRipple] = useState<{ id: number; x: number; y: number } | null>(null);
+  const [expandModalOpen, setExpandModalOpen] = useState(false);
+  const [modalTab, setModalTab] = useState<'expand' | 'decor'>('expand');
+  const [movingFurnitureId, setMovingFurnitureId] = useState<string | null>(null);
+
+  // Tự động căn giữa vào Phòng Khách khi mở game
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    el.scrollLeft = Math.max(0, (WORLD_WIDTH - el.clientWidth) / 2);
+  }, []);
+
+  // Giới hạn vùng đi lại theo cấp độ mở rộng của ngôi nhà
+  const minWalkX = room.houseLevel >= 3 ? 6 : 29;
+  const maxWalkX = room.houseLevel >= 2 ? 94 : 71;
+
+  const clampX = (x: number) => Math.max(minWalkX, Math.min(maxWalkX, x));
+  const clampY = (y: number) => Math.max(50, Math.min(89, y));
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    const el = scrollRef.current;
+    if (!el) return;
+    dragStateRef.current = {
+      active: true,
+      startX: e.clientX,
+      startScrollLeft: el.scrollLeft,
+      moved: false,
+    };
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const el = scrollRef.current;
+    if (!el || !dragStateRef.current.active) return;
+    const dx = e.clientX - dragStateRef.current.startX;
+    if (Math.abs(dx) > 6) {
+      dragStateRef.current.moved = true;
+      el.scrollLeft = dragStateRef.current.startScrollLeft - dx;
+    }
+  };
+
+  const handlePointerUp = () => {
+    dragStateRef.current.active = false;
+  };
+
+  const handleFloorClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (dragStateRef.current.moved) {
+      dragStateRef.current.moved = false;
+      return;
+    }
+    const rect = e.currentTarget.getBoundingClientRect();
+    const rawX = ((e.clientX - rect.left) / rect.width) * 100;
+    const rawY = ((e.clientY - rect.top) / rect.height) * 100;
+
+    // Nếu chạm vào vùng chưa mở khóa -> mở bảng Mở Rộng Nhà
+    if ((rawX < 28 && room.houseLevel < 3) || (rawX > 72 && room.houseLevel < 2)) {
+      setExpandModalOpen(true);
+      return;
+    }
+
+    const x = clampX(rawX);
+    const y = clampY(rawY);
+    if (movingFurnitureId) {
+      onMoveFurniture(movingFurnitureId, x, y);
+      setMovingFurnitureId(null);
+      return;
+    }
+    setTapRipple({ id: Date.now(), x, y });
+    onMove(x, y);
+  };
+
+  const panBy = (delta: number) => {
+    scrollRef.current?.scrollBy({ left: delta, behavior: 'smooth' });
+  };
+
+  const { male, female } = room.players;
+  const { him, xi } = room.pets;
+
+  const maleX = clampX(male.pos.x);
+  const maleY = clampY(male.pos.y);
+  const femaleX = clampX(female.pos.x);
+  const femaleY = clampY(female.pos.y);
+  const himX = clampX(him.pos.x);
+  const himY = clampY(him.pos.y);
+  const xiX = clampX(xi.pos.x);
+  const xiY = clampY(xi.pos.y);
+
+  const nextPlan = HOUSE_EXPANSION_PLANS.find((p) => p.level === room.houseLevel + 1);
+  const currentPlan =
+    HOUSE_EXPANSION_PLANS.find((p) => p.level === room.houseLevel) || HOUSE_EXPANSION_PLANS[0];
+
+  return (
+    <div className="relative flex-1 w-full overflow-hidden flex flex-col bg-[#f5eadc]">
+      {/* Thanh trạng thái Hĩm & Xí cố định phía trên (bấm để mở ngay Chăm Sóc Pet) */}
+      <div className="absolute top-2.5 left-2.5 right-2.5 z-20 flex items-center justify-between gap-2 pointer-events-none">
+        <button
+          type="button"
+          onClick={onOpenPetCare}
+          className={`pointer-events-auto bg-[#fffaf2]/92 backdrop-blur-xs border-2 rounded-full px-3 py-1 shadow-xs flex items-center gap-1.5 text-[11px] font-extrabold active:scale-95 transition ${
+            him.healthStatus === 'sick'
+              ? 'border-red-400 text-red-700 animate-pulse'
+              : 'border-[#e4cfba] text-[#6b5244]'
+          }`}
+        >
+          <ShieldCheck className="w-3.5 h-3.5 text-[#75a872]" />
+          <span>Hĩm: {room.antiTheftRate}%</span>
+          {him.healthStatus !== 'healthy' && (
+            <span>{him.healthStatus === 'sick' ? '🤒' : '⚠️'}</span>
+          )}
+        </button>
+        <button
+          type="button"
+          onClick={onOpenPetCare}
+          className={`pointer-events-auto bg-[#fffaf2]/92 backdrop-blur-xs border-2 rounded-full px-3 py-1 shadow-xs flex items-center gap-1.5 text-[11px] font-extrabold active:scale-95 transition ${
+            xi.healthStatus === 'sick'
+              ? 'border-red-400 text-red-700 animate-pulse'
+              : 'border-[#e4cfba] text-[#6b5244]'
+          }`}
+        >
+          <Sparkles className="w-3.5 h-3.5 text-[#d98899]" />
+          <span>Xí: Lộc {room.luckScore}%</span>
+          {xi.healthStatus !== 'healthy' && (
+            <span>{xi.healthStatus === 'sick' ? '🤒' : '⚠️'}</span>
+          )}
+        </button>
+      </div>
+
+      {/* Nút điều hướng camera trái/phải nhanh */}
+      <button
+        type="button"
+        onClick={() => panBy(-240)}
+        title="Xem cánh trái"
+        className="absolute left-2 top-1/2 -translate-y-1/2 z-20 w-8 h-8 rounded-full bg-[#fffaf2]/85 border border-[#dec8b0] text-[#7c6254] flex items-center justify-center shadow-sm active:scale-90 transition"
+      >
+        <ChevronLeft className="w-4 h-4" />
+      </button>
+      <button
+        type="button"
+        onClick={() => panBy(240)}
+        title="Xem cánh phải"
+        className="absolute right-2 top-1/2 -translate-y-1/2 z-20 w-8 h-8 rounded-full bg-[#fffaf2]/85 border border-[#dec8b0] text-[#7c6254] flex items-center justify-center shadow-sm active:scale-90 transition"
+      >
+        <ChevronRight className="w-4 h-4" />
+      </button>
+
+      {/* Khung kéo vuốt ngang (Panoramic Horizontal Scroll) kiểu Adorable Home */}
+      <div
+        ref={scrollRef}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerLeave={handlePointerUp}
+        className="flex-1 w-full overflow-x-auto overflow-y-hidden touch-pan-x cursor-grab active:cursor-grabbing"
+      >
+        <div
+          onClick={handleFloorClick}
+          style={{ width: `${WORLD_WIDTH}px` }}
+          className="relative h-full select-none"
+        >
+          <AdorableLivingRoomBg houseLevel={room.houseLevel} />
+
+          {/* Các món nội thất người chơi đã mua & đặt tự do trong nhà */}
+          {room.furniture.map((placement) => {
+            const meta = FURNITURE_CATALOG.find((f) => f.id === placement.furnitureId);
+            if (!meta) return null;
+            const isMoving = movingFurnitureId === placement.id;
+            return (
+              <div
+                key={placement.id}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setMovingFurnitureId(isMoving ? null : placement.id);
+                }}
+                style={{
+                  left: `${clampX(placement.x)}%`,
+                  top: `${clampY(placement.y)}%`,
+                  zIndex: Math.round(clampY(placement.y)) - 1,
+                }}
+                className={`absolute -translate-x-1/2 -translate-y-1/2 cursor-pointer flex flex-col items-center transition ${
+                  isMoving ? 'scale-125 drop-shadow-lg' : 'hover:scale-110'
+                }`}
+                title={`${meta.name} (Chạm để di chuyển)`}
+              >
+                {isMoving && (
+                  <div className="mb-0.5 flex items-center gap-1 bg-stone-900/90 text-white px-2 py-0.5 rounded-full text-[9px] font-black whitespace-nowrap">
+                    <span>Chạm sàn để đặt</span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onRemoveFurniture(placement.id);
+                        setMovingFurnitureId(null);
+                      }}
+                      className="text-red-300 hover:text-red-200"
+                      title="Cất món đồ này"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  </div>
+                )}
+                <span className="text-3xl drop-shadow-sm">{meta.emoji}</span>
+              </div>
+            );
+          })}
+
+          {/* Thẻ khóa vùng Cánh Trái (Mở khóa ở Level 3) */}
+          {room.houseLevel < 3 && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setExpandModalOpen(true);
+              }}
+              style={{ left: '14%', top: '48%' }}
+              className="absolute -translate-x-1/2 -translate-y-1/2 z-20 px-4 py-2.5 rounded-3xl bg-[#fffaf2]/95 border-2 border-[#d9b89c] shadow-md flex flex-col items-center gap-0.5 active:scale-95 transition"
+            >
+              <Lock className="w-4 h-4 text-[#b38767]" />
+              <span className="text-xs font-black text-[#6b5244]">Sân Chơi & Spa Hĩm Xí</span>
+              <span className="text-[10px] font-extrabold text-[#c47d4e]">Mở ở Cấp 3 • 1.2tr</span>
+            </button>
+          )}
+
+          {/* Thẻ khóa vùng Cánh Phải (Mở khóa ở Level 2) */}
+          {room.houseLevel < 2 && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setExpandModalOpen(true);
+              }}
+              style={{ left: '86%', top: '48%' }}
+              className="absolute -translate-x-1/2 -translate-y-1/2 z-20 px-4 py-2.5 rounded-3xl bg-[#fffaf2]/95 border-2 border-[#d9b89c] shadow-md flex flex-col items-center gap-0.5 active:scale-95 transition"
+            >
+              <Lock className="w-4 h-4 text-[#b38767]" />
+              <span className="text-xs font-black text-[#6b5244]">Khu Bếp & Bàn Ăn</span>
+              <span className="text-[10px] font-extrabold text-[#5a9357]">Mở ở Cấp 2 • 500k</span>
+            </button>
+          )}
+
+          {/* Gợn sóng khi chạm sàn gỗ */}
+          <AnimatePresence>
+            {tapRipple && (
+              <motion.div
+                key={tapRipple.id}
+                initial={{ scale: 0.35, opacity: 0.85 }}
+                animate={{ scale: 1.9, opacity: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.45 }}
+                className="absolute w-8 h-5 -ml-4 -mt-2.5 rounded-full border-2 border-[#9e7c62] pointer-events-none z-10"
+                style={{ left: `${tapRipple.x}%`, top: `${tapRipple.y}%` }}
+              />
+            )}
+          </AnimatePresence>
+
+          {/* Nhân vật Nam (tỉ lệ gọn hơn để phòng khách cảm giác rộng rãi) */}
+          <motion.div
+            animate={{ left: `${maleX}%`, top: `${maleY}%` }}
+            transition={{ type: 'spring', stiffness: 115, damping: 18 }}
+            style={{ zIndex: Math.round(maleY) }}
+            className="absolute -translate-x-1/2 -translate-y-[84%] flex flex-col items-center pointer-events-none"
+          >
+            <span
+              className={`px-2 py-0.5 rounded-full text-[10px] font-black mb-0.5 shadow-xs whitespace-nowrap border ${
+                myRole === 'male'
+                  ? 'bg-[#8cb7c9] text-white border-[#6e98aa]'
+                  : 'bg-[#fffaf2]/95 text-[#5e4a3f] border-[#e2cdb7]'
+              }`}
+            >
+              {male.displayName} {myRole === 'male' ? '(Bạn)' : ''}
+            </span>
+            <div className={male.online ? 'animate-float-slow' : 'opacity-60 grayscale-[35%]'}>
+              <MaleChibi size={106} facing={male.facing} outfit={male.outfit} />
+            </div>
+          </motion.div>
+
+          {/* Nhân vật Nữ */}
+          <motion.div
+            animate={{ left: `${femaleX}%`, top: `${femaleY}%` }}
+            transition={{ type: 'spring', stiffness: 115, damping: 18 }}
+            style={{ zIndex: Math.round(femaleY) }}
+            className="absolute -translate-x-1/2 -translate-y-[84%] flex flex-col items-center pointer-events-none"
+          >
+            <span
+              className={`px-2 py-0.5 rounded-full text-[10px] font-black mb-0.5 shadow-xs whitespace-nowrap border ${
+                myRole === 'female'
+                  ? 'bg-[#e69ca9] text-white border-[#c97e8c]'
+                  : 'bg-[#fffaf2]/95 text-[#5e4a3f] border-[#e2cdb7]'
+              }`}
+            >
+              {female.displayName} {myRole === 'female' ? '(Bạn)' : ''}
+            </span>
+            <div className={female.online ? 'animate-float-slow' : 'opacity-60 grayscale-[35%]'}>
+              <FemaleChibi size={106} facing={female.facing} outfit={female.outfit} />
+            </div>
+          </motion.div>
+
+          {/* Hĩm (Corgi) + Animation Cho Ăn / Uống Nước */}
+          <motion.button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onPatPet('him');
+            }}
+            animate={{ left: `${himX}%`, top: `${himY}%` }}
+            transition={{ duration: 1.4, ease: 'easeInOut' }}
+            style={{ zIndex: Math.round(himY) + 1 }}
+            className="absolute -translate-x-1/2 -translate-y-[78%] flex flex-col items-center cursor-pointer active:scale-110 transition-transform"
+          >
+            <AnimatePresence>
+              {(petAnims.him?.speech || petSpeech.him) && (
+                <motion.div
+                  initial={{ opacity: 0, y: 6, scale: 0.8 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  className="mb-0.5 px-2.5 py-0.5 rounded-full bg-[#fffaf2] border-2 border-[#e2b686] text-[#7a5235] text-[10px] font-black shadow-sm whitespace-nowrap"
+                >
+                  {petAnims.him?.speech || petSpeech.him}
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {/* Hạt thức ăn / Giọt nước rơi & bắn tung tóe khi ăn/uống */}
+            <AnimatePresence>
+              {petAnims.him && (
+                <div className="absolute -top-6 left-1/2 -translate-x-1/2 pointer-events-none">
+                  {[0, 1, 2].map((i) => (
+                    <motion.span
+                      key={`${petAnims.him!.id}-${i}`}
+                      initial={{ opacity: 0, y: -12, x: (i - 1) * 14, scale: 0.6 }}
+                      animate={{
+                        opacity: [0, 1, 1, 0],
+                        y: petAnims.him!.actionType === 'eat' ? [0, 18, 26] : [16, -6, -16],
+                        scale: [0.7, 1.2, 0.9],
+                      }}
+                      transition={{ duration: 1.05, repeat: 2, delay: i * 0.22 }}
+                      className="absolute text-base"
+                    >
+                      {petAnims.him!.actionType === 'eat'
+                        ? i === 1
+                          ? petAnims.him!.itemEmoji
+                          : '✨'
+                        : i === 1
+                        ? '💧'
+                        : '🫧'}
+                    </motion.span>
+                  ))}
+                </div>
+              )}
+            </AnimatePresence>
+
+            <div
+              className={
+                petAnims.him?.actionType === 'eat'
+                  ? 'animate-pet-munch'
+                  : petAnims.him?.actionType === 'drink'
+                  ? 'animate-pet-drink'
+                  : ''
+              }
+            >
+              <HimCorgiSprite size={58} facing={him.facing} />
+            </div>
+
+            {/* Bát thức ăn / Bát nước hiện ngay trước chân khi Hĩm đang ăn/uống */}
+            <AnimatePresence>
+              {petAnims.him && (
+                <motion.div
+                  initial={{ scale: 0, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  exit={{ scale: 0, opacity: 0 }}
+                  className="-mt-2 text-lg drop-shadow-xs"
+                >
+                  {petAnims.him.actionType === 'eat' ? petAnims.him.itemEmoji : '🥣💧'}
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            <span className="px-2 py-0.2 rounded-full bg-[#fffaf2]/90 border border-[#e2cdb7] text-[#6b5244] text-[10px] font-black -mt-1">
+              Hĩm
+            </span>
+          </motion.button>
+
+          {/* Xí (Poodle đen xám) + Animation Cho Ăn / Uống Nước */}
+          <motion.button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onPatPet('xi');
+            }}
+            animate={{ left: `${xiX}%`, top: `${xiY}%` }}
+            transition={{ duration: 1.4, ease: 'easeInOut' }}
+            style={{ zIndex: Math.round(xiY) + 1 }}
+            className="absolute -translate-x-1/2 -translate-y-[78%] flex flex-col items-center cursor-pointer active:scale-110 transition-transform"
+          >
+            <AnimatePresence>
+              {(petAnims.xi?.speech || petSpeech.xi) && (
+                <motion.div
+                  initial={{ opacity: 0, y: 6, scale: 0.8 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  className="mb-0.5 px-2.5 py-0.5 rounded-full bg-[#4a4e57] border-2 border-[#e2cdb7] text-[#fffaf2] text-[10px] font-black shadow-sm whitespace-nowrap"
+                >
+                  {petAnims.xi?.speech || petSpeech.xi}
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            <AnimatePresence>
+              {petAnims.xi && (
+                <div className="absolute -top-6 left-1/2 -translate-x-1/2 pointer-events-none">
+                  {[0, 1, 2].map((i) => (
+                    <motion.span
+                      key={`${petAnims.xi!.id}-${i}`}
+                      initial={{ opacity: 0, y: -12, x: (i - 1) * 14, scale: 0.6 }}
+                      animate={{
+                        opacity: [0, 1, 1, 0],
+                        y: petAnims.xi!.actionType === 'eat' ? [0, 18, 26] : [16, -6, -16],
+                        scale: [0.7, 1.2, 0.9],
+                      }}
+                      transition={{ duration: 1.05, repeat: 2, delay: i * 0.22 }}
+                      className="absolute text-base"
+                    >
+                      {petAnims.xi!.actionType === 'eat'
+                        ? i === 1
+                          ? petAnims.xi!.itemEmoji
+                          : '✨'
+                        : i === 1
+                        ? '💧'
+                        : '🫧'}
+                    </motion.span>
+                  ))}
+                </div>
+              )}
+            </AnimatePresence>
+
+            <div
+              className={
+                petAnims.xi?.actionType === 'eat'
+                  ? 'animate-pet-munch'
+                  : petAnims.xi?.actionType === 'drink'
+                  ? 'animate-pet-drink'
+                  : ''
+              }
+            >
+              <XiPoodleSprite size={54} facing={xi.facing} />
+            </div>
+
+            <AnimatePresence>
+              {petAnims.xi && (
+                <motion.div
+                  initial={{ scale: 0, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  exit={{ scale: 0, opacity: 0 }}
+                  className="-mt-2 text-lg drop-shadow-xs"
+                >
+                  {petAnims.xi.actionType === 'eat' ? petAnims.xi.itemEmoji : '🥣💧'}
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            <span className="px-2 py-0.2 rounded-full bg-[#4a4e57]/90 border border-[#d6c2ae] text-[#fffaf2] text-[10px] font-black -mt-1">
+              Xí
+            </span>
+          </motion.button>
+
+          {/* Hiệu ứng Thả Tim bay lên */}
+          <AnimatePresence>
+            {hearts.map((h) => (
+              <motion.div
+                key={h.id}
+                initial={{ opacity: 1, y: 0, scale: 0.6 }}
+                animate={{ opacity: 0, y: -74, scale: 1.45 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 1.25, ease: 'easeOut' }}
+                className="absolute text-2xl pointer-events-none z-50"
+                style={{ left: `${clampX(h.x)}%`, top: `${Math.max(20, clampY(h.y) - 14)}%` }}
+              >
+                {h.fromRole === 'male' ? '🩵' : '🩷'}
+              </motion.div>
+            ))}
+          </AnimatePresence>
+        </div>
+      </div>
+
+      {/* Cụm nút nổi cố định góc dưới: Mở Rộng Nhà | Cho Ăn & Uống Nước | Tủ Đồ */}
+      <div className="absolute left-2.5 right-2.5 bottom-8 z-30 flex items-center justify-between gap-1.5 pointer-events-none">
+        <button
+          type="button"
+          onClick={() => setExpandModalOpen(true)}
+          className="pointer-events-auto flex items-center gap-1 px-2.5 py-2 rounded-full bg-[#fffaf2] hover:bg-[#fff3e0] border-2 border-[#d9b89c] text-[#6b5244] text-[11px] font-black shadow-md active:scale-95 transition"
+        >
+          <Expand className="w-3.5 h-3.5 text-[#75a872]" />
+          <span>Cấp {room.houseLevel}/4</span>
+        </button>
+
+        {/* Nút Cho Ăn & Cho Uống Nước nhanh ngay trên giao diện chính */}
+        <div className="pointer-events-auto flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              const target: PetId = him.hunger <= xi.hunger ? 'him' : 'xi';
+              onQuickFeed(target);
+            }}
+            className="flex items-center gap-1 px-2.5 py-2 rounded-full bg-[#fff3d6] hover:bg-[#ffe9b8] border-2 border-[#e0b878] text-[#7a4f25] text-[11px] font-black shadow-md active:scale-95 transition"
+            title="Cho bé đói hơn ăn Hạt Dinh Dưỡng (30k Quỹ chung)"
+          >
+            <Utensils className="w-3.5 h-3.5 text-[#d4822a]" />
+            <span>Cho Ăn</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              onQuickDrink('him');
+              window.setTimeout(() => onQuickDrink('xi'), 350);
+            }}
+            className="flex items-center gap-1 px-2.5 py-2 rounded-full bg-[#e3f5fa] hover:bg-[#cdecf5] border-2 border-[#94c9d8] text-[#2c6273] text-[11px] font-black shadow-md active:scale-95 transition"
+            title="Rót nước mát cho cả Hĩm & Xí uống (Miễn phí)"
+          >
+            <Droplets className="w-3.5 h-3.5 text-[#3b9bb8]" />
+            <span>Uống Nước</span>
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={onOpenWardrobe}
+          className="pointer-events-auto flex items-center gap-1 px-3 py-2 rounded-full bg-[#fffaf2] hover:bg-[#fff3e0] border-2 border-[#d9b89c] text-[#6b5244] text-[11px] font-black shadow-md active:scale-95 transition"
+        >
+          <Shirt className="w-3.5 h-3.5 text-[#e0899a]" /> Tủ Đồ
+        </button>
+      </div>
+
+      {/* Gợi ý thao tác ở đáy */}
+      <div className="absolute bottom-1.5 left-1/2 -translate-x-1/2 z-20 px-3 py-0.5 rounded-full bg-[#fffaf2]/85 border border-[#e6d5c1] text-[10px] font-bold text-[#7a6254] pointer-events-none whitespace-nowrap">
+        Vuốt ngang xem toàn nhà • Chạm sàn để đi lại 🏡
+      </div>
+
+      {/* Modal Mở Rộng Không Gian & Mua Nội Thất Trang Trí */}
+      {expandModalOpen && (
+        <div className="fixed inset-0 z-50 bg-stone-900/45 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="w-full max-w-md bg-[#fffaf2] rounded-t-3xl sm:rounded-3xl border-t-4 sm:border-2 border-[#e0cbb4] shadow-2xl overflow-hidden flex flex-col max-h-[85dvh]">
+            <div className="px-4 py-3 bg-[#f6e8d7] border-b border-[#e5d2bc] flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-black text-[#5c4538]">🏡 Nhà & Nội Thất Trang Trí</h3>
+                <p className="text-[11px] font-bold text-[#8a6f5e]">
+                  Quỹ chung:{' '}
+                  <span className="text-emerald-700 font-black">
+                    {room.sharedFund.toLocaleString('vi-VN')}đ
+                  </span>{' '}
+                  • Ô trang trí: {room.furniture.length}/{currentPlan.decorSlots}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setExpandModalOpen(false)}
+                className="p-1.5 rounded-full bg-white/80 text-[#6b5244]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* 2 Tab: Mở Rộng Nhà / Mua Nội Thất */}
+            <div className="grid grid-cols-2 gap-1.5 p-2.5 bg-[#f6e8d7]/50 border-b border-[#e5d2bc]">
+              <button
+                type="button"
+                onClick={() => setModalTab('expand')}
+                className={`py-1.5 rounded-xl text-xs font-black transition ${
+                  modalTab === 'expand' ? 'bg-white text-[#5c4538] shadow-xs' : 'text-[#8a6f5e]'
+                }`}
+              >
+                🏗️ Mở Rộng Nhà ({room.houseLevel}/4)
+              </button>
+              <button
+                type="button"
+                onClick={() => setModalTab('decor')}
+                className={`py-1.5 rounded-xl text-xs font-black transition ${
+                  modalTab === 'decor' ? 'bg-white text-[#5c4538] shadow-xs' : 'text-[#8a6f5e]'
+                }`}
+              >
+                🛋️ Mua Nội Thất
+              </button>
+            </div>
+
+            {modalTab === 'decor' ? (
+              <div className="p-3.5 space-y-2 overflow-y-auto">
+                <div className="text-[11px] font-bold text-[#856b5c]">
+                  Mua xong món đồ sẽ xuất hiện ngay trên sàn — chạm vào món đồ trên sàn để di chuyển tự do!
+                </div>
+                {FURNITURE_CATALOG.map((item) => {
+                  const canAfford = room.sharedFund >= item.price;
+                  return (
+                    <div
+                      key={item.id}
+                      className="p-2.5 rounded-2xl bg-white border border-[#e6d5c1] flex items-center justify-between gap-2"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="text-2xl">{item.emoji}</span>
+                        <div className="min-w-0">
+                          <div className="text-xs font-black text-[#5c4538] truncate">{item.name}</div>
+                          <div className="text-[10px] font-semibold text-[#8a6f5e] truncate">
+                            {item.desc}
+                          </div>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={!canAfford}
+                        onClick={() => {
+                          const rx = Math.round(minWalkX + 10 + Math.random() * Math.max(10, maxWalkX - minWalkX - 20));
+                          const ry = Math.round(58 + Math.random() * 24);
+                          onBuyFurniture(item.id, rx, ry);
+                          setExpandModalOpen(false);
+                        }}
+                        className="px-3 py-1.5 rounded-xl bg-[#75a872] hover:bg-[#629660] text-white text-xs font-black disabled:bg-stone-300 disabled:text-stone-500 shrink-0 active:scale-95"
+                      >
+                        {(item.price / 1000).toFixed(0)}k
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+            <div className="p-3.5 space-y-2.5 overflow-y-auto">
+              {HOUSE_EXPANSION_PLANS.map((plan) => {
+                const unlocked = room.houseLevel >= plan.level;
+                const isNext = plan.level === room.houseLevel + 1;
+                const canAfford = room.sharedFund >= plan.cost;
+
+                return (
+                  <div
+                    key={plan.level}
+                    className={`p-3 rounded-2xl border-2 flex items-center gap-3 ${
+                      unlocked
+                        ? 'bg-[#edf7eb] border-[#b7d9b2]'
+                        : isNext
+                        ? 'bg-white border-[#dfb88f] shadow-xs'
+                        : 'bg-[#f7efe4] border-[#e6d7c6] opacity-75'
+                    }`}
+                  >
+                    <div className="text-2xl w-11 h-11 rounded-2xl bg-white border border-[#e6d5c1] flex items-center justify-center shrink-0">
+                      {plan.emoji}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-sm font-black text-[#5c4538] truncate">
+                          Cấp {plan.level}: {plan.name}
+                        </span>
+                        {unlocked && <Check className="w-4 h-4 text-emerald-600 shrink-0" />}
+                      </div>
+                      <p className="text-[11px] font-bold text-[#856b5c] leading-snug mt-0.5">
+                        {plan.perk}
+                      </p>
+                      {!unlocked && (
+                        <div className="mt-1.5 flex items-center justify-between gap-2">
+                          <span className="text-xs font-black text-[#b86d3b]">
+                            Giá: {plan.cost.toLocaleString('vi-VN')}đ
+                          </span>
+                          {isNext && (
+                            <button
+                              type="button"
+                              disabled={!canAfford}
+                              onClick={() => {
+                                onExpandHouse();
+                                setExpandModalOpen(false);
+                              }}
+                              className="px-3 py-1 rounded-full text-xs font-black bg-[#75a872] hover:bg-[#629660] text-white disabled:bg-stone-300 disabled:text-stone-500 active:scale-95 transition"
+                            >
+                              {canAfford ? 'Mở Rộng Ngay' : 'Thiếu Quỹ Chung'}
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+
+              {!nextPlan && (
+                <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-center text-xs font-black text-emerald-800">
+                  🎉 Ngôi nhà đã mở rộng tối đa 28 ô trang trí!
+                </div>
+              )}
+            </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

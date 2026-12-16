@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+client/node_modules/
+server/node_modules/
+
+# Build outputs
+dist/
+client/dist/
+client/dist-prod/
+client/dist-tmp/
+server/dist/
+
+# Local SQLite database
+server/data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Large reference files / APK (GitHub limit 100MB)
+*.apk
+*.xapk
+BASICSBODY/
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db
+.env
+.env.local

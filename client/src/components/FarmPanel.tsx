@@ -1,0 +1,370 @@
+import React, { useEffect, useState } from 'react';
+import { Expand, Sprout, TrendingDown, TrendingUp } from 'lucide-react';
+import type { RoomState } from '../../../shared/types';
+import { FARM_ANIMALS, FARM_CROPS, PRODUCE_UI_MAP } from '../data/farmCatalog';
+
+interface FarmPanelProps {
+  room: RoomState;
+  onPlant: (plotIndex: number, cropId: string, payFrom: 'shared' | 'wallet') => void;
+  onHarvest: (plotIndex: number) => void;
+  onExpandPlots: () => void;
+  onBuyAnimal: (animalType: 'chicken' | 'cow' | 'sheep') => void;
+  onFeedAnimal: (animalType: 'chicken' | 'cow' | 'sheep') => void;
+  onCollectAnimal: (animalType: 'chicken' | 'cow' | 'sheep') => void;
+  onSellProduce: (produceId: string, quantity: number) => void;
+  onRefreshRates: () => void;
+}
+
+function formatLeft(ms: number): string {
+  if (ms <= 0) return 'Chín rồi!';
+  const s = Math.ceil(ms / 1000);
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+}
+
+export const FarmPanel: React.FC<FarmPanelProps> = ({
+  room,
+  onPlant,
+  onHarvest,
+  onExpandPlots,
+  onBuyAnimal,
+  onFeedAnimal,
+  onCollectAnimal,
+  onSellProduce,
+  onRefreshRates,
+}) => {
+  const [subTab, setSubTab] = useState<'fields' | 'animals' | 'market'>('fields');
+  const [selectedCrop, setSelectedCrop] = useState<string>('wheat');
+  const [payFrom, setPayFrom] = useState<'shared' | 'wallet'>('shared');
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, []);
+
+  const expandCost = room.farmPlotCount === 6 ? 250000 : 450000;
+
+  return (
+    <div className="flex-1 overflow-y-auto p-3 space-y-2.5 bg-gradient-to-b from-[#e8f5e1] to-[#f8efe2]">
+      {/* Header Nông Trại kiểu Hay Day */}
+      <div className="bg-[#fffaf2] rounded-3xl p-3 border-2 border-[#c8dcb8] space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-black text-[#476b43] flex items-center gap-1">
+              <Sprout className="w-4 h-4 text-emerald-600" /> Nông Trại Hĩm Xí (Hay Day)
+            </h3>
+            <p className="text-[10px] font-bold text-[#7a8f72]">
+              Gieo hạt xịn → trồng lâu hơn → thu nông sản giá cao & bán theo tỉ giá chợ!
+            </p>
+          </div>
+          {room.farmPlotCount < 12 && (
+            <button
+              type="button"
+              onClick={onExpandPlots}
+              className="px-2.5 py-1 rounded-xl bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 text-emerald-900 text-[10px] font-black flex items-center gap-1 shrink-0 active:scale-95"
+            >
+              <Expand className="w-3 h-3" /> +3 Ô ({expandCost / 1000}k)
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-3 gap-1 bg-[#eef5e8] p-1 rounded-xl text-[11px] font-black">
+          <button
+            type="button"
+            onClick={() => setSubTab('fields')}
+            className={`py-1.5 rounded-lg transition ${
+              subTab === 'fields' ? 'bg-white text-[#476b43] shadow-xs' : 'text-[#7c9476]'
+            }`}
+          >
+            🌱 Đất & Hạt
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('animals')}
+            className={`py-1.5 rounded-lg transition ${
+              subTab === 'animals' ? 'bg-white text-[#476b43] shadow-xs' : 'text-[#7c9476]'
+            }`}
+          >
+            🐄 Gia Súc
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('market')}
+            className={`py-1.5 rounded-lg transition ${
+              subTab === 'market' ? 'bg-white text-[#476b43] shadow-xs' : 'text-[#7c9476]'
+            }`}
+          >
+            📈 Chợ Tỉ Giá ({room.farmBarn.reduce((s, i) => s + i.quantity, 0)})
+          </button>
+        </div>
+      </div>
+
+      {/* ===== TAB 1: CHỢ HẠT GIỐNG & LƯỚI Ô ĐẤT TRỒNG ===== */}
+      {subTab === 'fields' && (
+        <div className="space-y-2.5">
+          {/* Chợ Hạt Giống (chọn hạt trước rồi chạm ô đất trống để gieo!) */}
+          <div className="bg-[#fffaf2] rounded-3xl p-3 border-2 border-[#d9e5cc] space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-black text-[#476b43]">🌰 Chợ Hạt Giống (Chọn hạt để gieo):</span>
+              <button
+                type="button"
+                onClick={() => setPayFrom(payFrom === 'shared' ? 'wallet' : 'shared')}
+                className="text-[10px] font-black px-2 py-0.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800"
+              >
+                Trả: {payFrom === 'shared' ? 'Quỹ chung' : 'Ví riêng'}
+              </button>
+            </div>
+
+            <div className="flex gap-1.5 overflow-x-auto pb-1">
+              {FARM_CROPS.map((crop) => {
+                const active = selectedCrop === crop.id;
+                return (
+                  <button
+                    key={crop.id}
+                    type="button"
+                    onClick={() => setSelectedCrop(crop.id)}
+                    className={`min-w-[102px] p-2 rounded-2xl border-2 text-left shrink-0 transition active:scale-95 ${
+                      active
+                        ? 'bg-emerald-50 border-emerald-500 shadow-xs'
+                        : 'bg-white border-[#e4dbc9]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xl">{crop.emoji}</span>
+                      <span className="text-[9px] font-black px-1.5 py-0.2 rounded-full bg-amber-100 text-amber-900">
+                        {crop.growMinutes}p
+                      </span>
+                    </div>
+                    <div className="text-[11px] font-black text-[#5c4538] truncate mt-0.5">
+                      {crop.name}
+                    </div>
+                    <div className="text-[10px] font-extrabold text-emerald-700">
+                      Hạt: {crop.seedPrice / 1000}k → ~{(crop.baseSellPrice * crop.yieldQty) / 1000}k
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Lưới ô đất nông trại */}
+          <div className="bg-[#d7edc9] rounded-3xl p-3 border-2 border-[#a8cf94] space-y-2">
+            <div className="text-[11px] font-black text-[#3e613a]">
+              Ruộng của 2 bạn ({room.farmPlotCount} ô) — Chạm ô trống để gieo, chạm ô chín để thu hoạch!
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {room.farmPlots.map((plot) => {
+                const cropMeta = plot.cropId ? FARM_CROPS.find((c) => c.id === plot.cropId) : null;
+                const leftMs = plot.readyAt - now;
+                const ready = Boolean(plot.cropId && leftMs <= 0);
+
+                return (
+                  <button
+                    key={plot.plotIndex}
+                    type="button"
+                    onClick={() => {
+                      if (!plot.cropId) onPlant(plot.plotIndex, selectedCrop, payFrom);
+                      else if (ready) onHarvest(plot.plotIndex);
+                    }}
+                    className={`h-24 rounded-2xl border-2 flex flex-col items-center justify-center gap-0.5 p-1.5 transition active:scale-95 ${
+                      !plot.cropId
+                        ? 'bg-[#c9a47b] border-[#a37d56] text-[#fffaf2]'
+                        : ready
+                        ? 'bg-amber-100 border-amber-400 animate-pulse shadow-sm'
+                        : 'bg-[#e9f5dc] border-[#9ec487]'
+                    }`}
+                  >
+                    {!plot.cropId ? (
+                      <>
+                        <span className="text-xl opacity-80">🟫</span>
+                        <span className="text-[10px] font-black">Chạm gieo hạt</span>
+                      </>
+                    ) : ready ? (
+                      <>
+                        <span className="text-3xl">{cropMeta?.emoji}</span>
+                        <span className="text-[10px] font-black text-amber-900">Thu hoạch! ✨</span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="text-2xl">🌱</span>
+                        <span className="text-[10px] font-black text-[#476b43] truncate max-w-full">
+                          {cropMeta?.name}
+                        </span>
+                        <span className="text-[10px] font-extrabold text-emerald-700 tabular-nums">
+                          ⏱️ {formatLeft(leftMs)}
+                        </span>
+                      </>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ===== TAB 2: CHUỒNG GIA SÚC (GÀ, BÒ, CỪU) ===== */}
+      {subTab === 'animals' && (
+        <div className="space-y-2.5">
+          {FARM_ANIMALS.map((meta) => {
+            const state = room.farmAnimals.find((a) => a.animalType === meta.type);
+            const owned = Boolean(state?.owned);
+            const fed = Boolean(state && state.fedAt > 0);
+            const leftMs = state ? state.readyAt - now : 0;
+            const ready = owned && fed && leftMs <= 0;
+
+            return (
+              <div
+                key={meta.type}
+                className="bg-[#fffaf2] rounded-3xl p-3.5 border-2 border-[#d9e5cc] flex items-center justify-between gap-3"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="text-4xl w-14 h-14 rounded-2xl bg-[#eef7e6] border border-[#cde0bc] flex items-center justify-center shrink-0">
+                    {meta.emoji}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-sm font-black text-[#476b43]">{meta.name}</div>
+                    <div className="text-[10px] font-bold text-[#7a8f72]">
+                      Ăn: {meta.feedLabel} → 2 {meta.produceEmoji} {meta.produceName} ({meta.produceMinutes}p)
+                    </div>
+                    <div className="text-[10px] font-extrabold text-amber-800 mt-0.5">
+                      Giá tham chiếu: {(meta.baseSellPrice / 1000).toFixed(0)}k / cái
+                    </div>
+                  </div>
+                </div>
+
+                {!owned ? (
+                  <button
+                    type="button"
+                    onClick={() => onBuyAnimal(meta.type)}
+                    className="px-3 py-2 rounded-xl bg-[#75a872] hover:bg-[#629660] text-white text-xs font-black shrink-0 active:scale-95"
+                  >
+                    Xây {meta.unlockCost / 1000}k
+                  </button>
+                ) : ready ? (
+                  <button
+                    type="button"
+                    onClick={() => onCollectAnimal(meta.type)}
+                    className="px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-500 text-amber-950 text-xs font-black shrink-0 animate-bounce active:scale-95"
+                  >
+                    Thu {meta.produceEmoji}
+                  </button>
+                ) : fed ? (
+                  <div className="px-2.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-black tabular-nums shrink-0">
+                    ⏱️ {formatLeft(leftMs)}
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => onFeedAnimal(meta.type)}
+                    className="px-3 py-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-black shrink-0 active:scale-95"
+                  >
+                    Cho Ăn 🌾
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* ===== TAB 3: CHỢ NÔNG SẢN THEO TỈ GIÁ BIẾN ĐỘNG ===== */}
+      {subTab === 'market' && (
+        <div className="bg-[#fffaf2] rounded-3xl p-3 border-2 border-[#d9e5cc] space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <div className="text-xs font-black text-[#476b43]">📈 Sàn Tỉ Giá Nông Sản</div>
+              <div className="text-[10px] font-bold text-[#7a8f72]">
+                Tỉ giá tự động tăng/giảm — canh xanh đậm bán chốt lời, đỏ thì giữ kho chờ hồi!
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onRefreshRates}
+              className="px-2.5 py-1.5 rounded-xl bg-amber-100 border border-amber-300 text-amber-900 text-[10px] font-black shrink-0 active:scale-95"
+            >
+              🔄 Đổi tỉ giá
+            </button>
+          </div>
+
+          <div className="space-y-2">
+            {Object.entries(PRODUCE_UI_MAP).map(([id, meta]) => {
+              const rate = room.farmMarketRates[id] || {
+                price: meta.baseSellPrice,
+                ratePct: 0,
+                trend: 'flat',
+              };
+              const barnItem = room.farmBarn.find((b) => b.produceId === id);
+              const qty = barnItem?.quantity || 0;
+              const pnlPerUnit = barnItem ? rate.price - barnItem.avgCost : 0;
+
+              return (
+                <div
+                  key={id}
+                  className="p-2.5 rounded-2xl bg-white border border-[#e3ecd9] flex items-center justify-between gap-2"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="text-2xl">{meta.emoji}</span>
+                    <div className="min-w-0">
+                      <div className="text-xs font-black text-[#5c4538] flex items-center gap-1">
+                        <span className="truncate">{meta.name}</span>
+                        <span
+                          className={`text-[10px] font-black px-1.5 py-0.2 rounded-full flex items-center gap-0.5 ${
+                            rate.ratePct >= 0
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : 'bg-red-100 text-red-700'
+                          }`}
+                        >
+                          {rate.ratePct >= 0 ? (
+                            <TrendingUp className="w-2.5 h-2.5" />
+                          ) : (
+                            <TrendingDown className="w-2.5 h-2.5" />
+                          )}
+                          {rate.ratePct >= 0 ? `+${rate.ratePct}%` : `${rate.ratePct}%`}
+                        </span>
+                      </div>
+                      <div className="text-[10px] font-bold text-[#8a6f5e]">
+                        Giá bán: <b className="text-emerald-700">{rate.price.toLocaleString('vi-VN')}đ</b> • Kho:{' '}
+                        <b>{qty}</b>
+                        {qty > 0 && (
+                          <span className={pnlPerUnit >= 0 ? ' text-emerald-700' : ' text-red-600'}>
+                            {' '}
+                            ({pnlPerUnit >= 0 ? '+' : ''}
+                            {(pnlPerUnit * qty).toLocaleString('vi-VN')}đ)
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {qty > 0 ? (
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => onSellProduce(id, 1)}
+                        className="px-2 py-1.5 rounded-xl bg-amber-100 text-amber-900 text-[10px] font-black active:scale-95"
+                      >
+                        Bán 1
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onSellProduce(id, qty)}
+                        className="px-2.5 py-1.5 rounded-xl bg-emerald-600 text-white text-[10px] font-black active:scale-95"
+                      >
+                        Bán hết
+                      </button>
+                    </div>
+                  ) : (
+                    <span className="text-[10px] font-bold text-stone-400 shrink-0">Chưa có hàng</span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

@@ -1,0 +1,153 @@
+import React, { useEffect, useState } from 'react';
+import { Check, Clock, Coins, Copy, PiggyBank, Volume2, VolumeX, Zap } from 'lucide-react';
+import type { CharacterRole, RoomState } from '../../../shared/types';
+import { sound } from '../services/sound';
+
+interface TopStatusBarProps {
+  room: RoomState;
+  myRole: CharacterRole;
+  onLeaveRoom: () => void;
+}
+
+function formatMoney(amount: number): string {
+  if (amount >= 1_000_000) {
+    return `${(amount / 1_000_000).toFixed(2).replace(/\.00$/, '')}tr`;
+  }
+  return `${Math.round(amount / 1000)}k`;
+}
+
+function formatCountdown(ms: number): string {
+  if (ms <= 0) return 'Sẵn sàng!';
+  const totalSec = Math.floor(ms / 1000);
+  const h = Math.floor(totalSec / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = totalSec % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+export const TopStatusBar: React.FC<TopStatusBarProps> = ({ room, myRole, onLeaveRoom }) => {
+  const [copied, setCopied] = useState(false);
+  const [muted, setMuted] = useState(() => sound.isMuted());
+  const [nowOffset] = useState(() => room.serverTime - Date.now());
+  const [remainingMs, setRemainingMs] = useState(() =>
+    Math.max(0, room.nextLuckyEventAt - room.serverTime)
+  );
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const approxServerNow = Date.now() + nowOffset;
+      setRemainingMs(Math.max(0, room.nextLuckyEventAt - approxServerNow));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [room.nextLuckyEventAt, nowOffset]);
+
+  const me = room.players[myRole];
+  const partnerRole: CharacterRole = myRole === 'male' ? 'female' : 'male';
+  const partner = room.players[partnerRole];
+
+  const handleCopyInvite = async () => {
+    const inviteUrl = `${window.location.origin}/?room=${room.code}`;
+    try {
+      await navigator.clipboard.writeText(inviteUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      window.prompt('Copy link mời gửi cho máy kia:', inviteUrl);
+    }
+  };
+
+  return (
+    <header className="w-full bg-[#fffaf2]/95 backdrop-blur-md border-b-2 border-[#e5d2bc] px-3 py-2 space-y-1.5 shrink-0 z-20 shadow-xs">
+      {/* Hàng 1: Tên nhà + Mã phòng + Trạng thái 2 người */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <button
+            type="button"
+            onClick={onLeaveRoom}
+            title="Đổi phòng"
+            className="text-xs px-2 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 font-black text-amber-900 shrink-0"
+          >
+            🏡
+          </button>
+          <div className="min-w-0">
+            <h2 className="text-sm font-black text-amber-950 truncate leading-tight">
+              {room.houseName}
+            </h2>
+            <button
+              type="button"
+              onClick={handleCopyInvite}
+              className="inline-flex items-center gap-1 text-[11px] font-extrabold text-amber-700 hover:text-amber-900"
+            >
+              Mã: <span className="tracking-wider bg-amber-100 px-1.5 rounded">{room.code}</span>
+              {copied ? (
+                <Check className="w-3 h-3 text-emerald-600" />
+              ) : (
+                <Copy className="w-3 h-3" />
+              )}
+            </button>
+          </div>
+        </div>
+
+        {/* Trạng thái Online của 2 nhân vật + Nút tắt/bật âm thanh */}
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={() => setMuted(sound.toggleMute())}
+            title={muted ? 'Bật âm thanh' : 'Tắt âm thanh'}
+            className="p-1.5 rounded-full bg-[#f4e7d7] hover:bg-[#ead8c3] text-[#6b5244] active:scale-90 transition"
+          >
+            {muted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+          </button>
+          <div className="flex items-center gap-1 px-2 py-1 rounded-full bg-sky-50 border border-sky-200 text-[11px] font-extrabold text-sky-900">
+            <span
+              className={`w-2 h-2 rounded-full ${
+                room.players.male.online ? 'bg-emerald-500 animate-pulse' : 'bg-stone-300'
+              }`}
+            />
+            <span className="max-w-[56px] truncate">{room.players.male.displayName}</span>
+          </div>
+          <div className="flex items-center gap-1 px-2 py-1 rounded-full bg-rose-50 border border-rose-200 text-[11px] font-extrabold text-rose-900">
+            <span
+              className={`w-2 h-2 rounded-full ${
+                room.players.female.online ? 'bg-emerald-500 animate-pulse' : 'bg-stone-300'
+              }`}
+            />
+            <span className="max-w-[56px] truncate">{room.players.female.displayName}</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Hàng 2: Ví riêng, Quỹ chung, Năng lượng, Đếm ngược 12h May Mắn */}
+      <div className="grid grid-cols-4 gap-1.5 text-[11px] font-extrabold">
+        <div className="flex items-center gap-1 px-2 py-1 rounded-xl bg-amber-50 border border-amber-200 text-amber-900">
+          <Coins className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+          <span className="truncate" title={`Ví riêng: ${me.wallet.toLocaleString('vi-VN')}đ`}>
+            {formatMoney(me.wallet)}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-1 px-2 py-1 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900">
+          <PiggyBank className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+          <span className="truncate" title={`Quỹ chung: ${room.sharedFund.toLocaleString('vi-VN')}đ`}>
+            {formatMoney(room.sharedFund)}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-1 px-2 py-1 rounded-xl bg-sky-50 border border-sky-200 text-sky-900">
+          <Zap className="w-3.5 h-3.5 text-sky-500 shrink-0" />
+          <span>
+            {me.energy}/{me.maxEnergy}
+          </span>
+        </div>
+
+        <div
+          className="flex items-center gap-1 px-2 py-1 rounded-xl bg-purple-50 border border-purple-200 text-purple-900"
+          title={`Sự kiện May Mắn 12h từ Hĩm & Xí (${partner.online ? 'Cả 2 đang online!' : 'Chờ người thương online'})`}
+        >
+          <Clock className="w-3.5 h-3.5 text-purple-500 shrink-0" />
+          <span className="truncate tabular-nums">{formatCountdown(remainingMs)}</span>
+        </div>
+      </div>
+    </header>
+  );
+};

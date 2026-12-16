@@ -1,0 +1,18 @@
+{
+  "name": "Nhà của Hĩm Xí",
+  "short_name": "Hĩm Xí Home",
+  "description": "Game mô phỏng kinh doanh & cuộc sống đôi lứa 2 người chơi online cùng nuôi Hĩm (Corgi) và Xí (Poodle).",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f8efe2",
+  "theme_color": "#fffaf2",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
