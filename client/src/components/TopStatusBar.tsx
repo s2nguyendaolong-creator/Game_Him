@@ -47,13 +47,13 @@ export const TopStatusBar: React.FC<TopStatusBarProps> = ({ room, myRole, onLeav
   const partner = room.players[partnerRole];
 
   const handleCopyInvite = async () => {
-    const inviteUrl = `${window.location.origin}/?room=${room.code}`;
+    const inviteUrl = window.location.origin;
     try {
       await navigator.clipboard.writeText(inviteUrl);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      window.prompt('Copy link mời gửi cho máy kia:', inviteUrl);
+      window.prompt('Copy link gửi cho máy kia:', inviteUrl);
     }
   };
 
@@ -65,7 +65,7 @@ export const TopStatusBar: React.FC<TopStatusBarProps> = ({ room, myRole, onLeav
           <button
             type="button"
             onClick={onLeaveRoom}
-            title="Đổi phòng"
+            title="Đổi nhân vật Nam/Nữ"
             className="text-xs px-2 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 font-black text-amber-900 shrink-0"
           >
             🏡
@@ -79,7 +79,7 @@ export const TopStatusBar: React.FC<TopStatusBarProps> = ({ room, myRole, onLeav
               onClick={handleCopyInvite}
               className="inline-flex items-center gap-1 text-[11px] font-extrabold text-amber-700 hover:text-amber-900"
             >
-              Mã: <span className="tracking-wider bg-amber-100 px-1.5 rounded">{room.code}</span>
+              <span className="bg-emerald-100 text-emerald-800 px-1.5 rounded">☁️ Auto-Save</span>
               {copied ? (
                 <Check className="w-3 h-3 text-emerald-600" />
               ) : (

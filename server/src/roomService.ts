@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { DEFAULT_HOUSE_CODE, scheduleCloudSave } from './cloudSaveService.js';
 import { db } from './db.js';
 import {
   ENERGY_REGEN_MS,
@@ -98,9 +99,10 @@ function getTodayDateKey(): string {
 export function createRoom(
   houseName: string | undefined,
   creatorRole: CharacterRole,
-  creatorDisplayName?: string
+  creatorDisplayName?: string,
+  forcedCode?: string
 ): string {
-  const code = generateRoomCode();
+  const code = forcedCode ? forcedCode.toUpperCase() : generateRoomCode();
   const now = Date.now();
   const today = getTodayDateKey();
   const cleanHouseName = (houseName || 'Nhà của Hĩm Xí').trim().slice(0, 32) || 'Nhà của Hĩm Xí';
@@ -183,6 +185,17 @@ export function createRoom(
   );
 
   return code;
+}
+
+/**
+ * Đảm bảo luôn có sẵn 1 căn nhà chung duy nhất cho 2 người chơi (không cần mã phòng)
+ */
+export function ensureDefaultHouse(): string {
+  if (!roomExists(DEFAULT_HOUSE_CODE)) {
+    createRoom('Nhà của Hĩm Xí', 'male', 'Anh Nam', DEFAULT_HOUSE_CODE);
+    scheduleCloudSave(DEFAULT_HOUSE_CODE);
+  }
+  return DEFAULT_HOUSE_CODE;
 }
 
 export function roomExists(roomCode: string): boolean {

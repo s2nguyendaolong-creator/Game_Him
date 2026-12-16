@@ -48,6 +48,7 @@ import {
   addChatMessage,
   buyAndPlaceFurniture,
   contributeToSharedFund,
+  ensureDefaultHouse,
   expandHouse,
   getRoomState,
   moveFurniturePlacement,
@@ -59,6 +60,7 @@ import {
   updatePlayerPosition,
   wanderPets,
 } from './roomService.js';
+import { saveCloudNow, scheduleCloudSave } from './cloudSaveService.js';
 
 interface SocketSession {
   roomCode: string;
@@ -122,19 +124,23 @@ export function registerSocketHandlers(io: Server): void {
   }, 15000);
 
   io.on('connection', (socket: Socket) => {
+    // Tự động kích hoạt Cloud Save Realtime sau mọi thao tác của người chơi
+    socket.onAny((eventName: string) => {
+      if (eventName === 'room:join') return;
+      const session = socketSessions.get(socket.id);
+      if (session) scheduleCloudSave(session.roomCode);
+    });
+
     socket.on(
       'room:join',
       (
         payload: JoinRoomPayload,
         ack?: (res: { ok: boolean; error?: string; state?: ReturnType<typeof getRoomState> }) => void
       ) => {
-        const roomCode = payload.roomCode?.trim().toUpperCase();
+        const requested = payload.roomCode?.trim().toUpperCase();
+        const roomCode = requested && roomExists(requested) ? requested : ensureDefaultHouse();
         const role = payload.role;
 
-        if (!roomCode || !roomExists(roomCode)) {
-          ack?.({ ok: false, error: 'Không tìm thấy mã phòng này! Hãy kiểm tra lại nhé.' });
-          return;
-        }
         if (role !== 'male' && role !== 'female') {
           ack?.({ ok: false, error: 'Vai trò nhân vật không hợp lệ.' });
           return;
@@ -732,6 +738,8 @@ export function registerSocketHandlers(io: Server): void {
       if (state) {
         io.to(session.roomCode).emit('room:state', state);
       }
+      // Lưu ngay lên Cloud DB khi người chơi thoát game
+      void saveCloudNow(session.roomCode);
     });
   });
 }
