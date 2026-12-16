@@ -282,7 +282,7 @@ export default function App() {
         )}
 
         {toast && (
-          <div className="absolute top-24 left-1/2 -translate-x-1/2 z-50 px-3.5 py-1.5 rounded-full bg-stone-900/90 text-white text-xs font-extrabold shadow-lg max-w-[90%] text-center">
+          <div className="fixed top-14 left-1/2 -translate-x-1/2 z-[90] px-4 py-2 rounded-full bg-stone-900/95 text-white text-xs font-extrabold shadow-xl max-w-[90%] text-center pointer-events-none">
             {toast}
           </div>
         )}

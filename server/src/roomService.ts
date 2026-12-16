@@ -231,6 +231,9 @@ export function updatePlayerOutfit(
     ...current,
     ...partial,
   };
+  if (next.themeSet === '') delete next.themeSet;
+  if (next.hat === '') delete next.hat;
+  if (next.prop === '') delete next.prop;
   db.prepare(
     'UPDATE players SET outfit_json = ?, last_active_at = ? WHERE room_code = ? AND role = ?'
   ).run(JSON.stringify(next), Date.now(), roomCode, role);

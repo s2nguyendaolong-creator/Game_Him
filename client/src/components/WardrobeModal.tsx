@@ -98,7 +98,9 @@ export const WardrobeModal: React.FC<WardrobeModalProps> = ({
 }) => {
   const [tab, setTab] = useState<CategoryTab>('shop');
   const [collection, setCollection] = useState<FashionCollectionId>('home_couple');
-  const [payFrom, setPayFrom] = useState<'wallet' | 'shared'>('wallet');
+  const [payFrom, setPayFrom] = useState<'wallet' | 'shared'>(() =>
+    wallet >= 120000 ? 'wallet' : 'shared'
+  );
   const [previewPatch, setPreviewPatch] = useState<Partial<AvatarOutfit>>({});
 
   const ownedSet = new Set(outfit.ownedItems || []);
@@ -205,16 +207,16 @@ export const WardrobeModal: React.FC<WardrobeModalProps> = ({
                   {outfit.themeSet && (
                     <button
                       type="button"
-                      onClick={() => onUpdateOutfit({ themeSet: undefined })}
+                      onClick={() => onUpdateOutfit({ themeSet: '' })}
                       className="px-2 py-0.5 rounded-full bg-stone-100 text-stone-600 text-[10px] font-bold"
                     >
-                      ✕ Tháo bộ chủ đề
+                      ✕ Tháo bộ chủ đề (về đồ cơ bản)
                     </button>
                   )}
                   {outfit.hat && (
                     <button
                       type="button"
-                      onClick={() => onUpdateOutfit({ hat: undefined })}
+                      onClick={() => onUpdateOutfit({ hat: '' })}
                       className="px-2 py-0.5 rounded-full bg-stone-100 text-stone-600 text-[10px] font-bold"
                     >
                       ✕ Tháo mũ/bờm
@@ -223,7 +225,7 @@ export const WardrobeModal: React.FC<WardrobeModalProps> = ({
                   {outfit.prop && (
                     <button
                       type="button"
-                      onClick={() => onUpdateOutfit({ prop: undefined })}
+                      onClick={() => onUpdateOutfit({ prop: '' })}
                       className="px-2 py-0.5 rounded-full bg-stone-100 text-stone-600 text-[10px] font-bold"
                     >
                       ✕ Tháo phụ kiện
@@ -272,7 +274,7 @@ export const WardrobeModal: React.FC<WardrobeModalProps> = ({
                           e.stopPropagation();
                           if (isEquipped) {
                             sound.playPop();
-                            onUpdateOutfit({ [item.slot]: undefined });
+                            onUpdateOutfit({ [item.slot]: '' });
                             setPreviewPatch({});
                           } else if (isOwned) {
                             sound.playPop();
