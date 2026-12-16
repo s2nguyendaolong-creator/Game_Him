@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Clock, Coins, Copy, PiggyBank, Volume2, VolumeX, Zap } from 'lucide-react';
+import { Check, Clock, Coins, Copy, Music, PiggyBank, Volume2, VolumeX, Zap } from 'lucide-react';
 import type { CharacterRole, RoomState } from '../../../shared/types';
 import { sound } from '../services/sound';
 
@@ -27,7 +27,8 @@ function formatCountdown(ms: number): string {
 
 export const TopStatusBar: React.FC<TopStatusBarProps> = ({ room, myRole, onLeaveRoom }) => {
   const [copied, setCopied] = useState(false);
-  const [muted, setMuted] = useState(() => sound.isMuted());
+  const [bgmMuted, setBgmMuted] = useState(() => sound.isBgmMuted());
+  const [sfxMuted, setSfxMuted] = useState(() => sound.isSfxMuted());
   const [nowOffset] = useState(() => room.serverTime - Date.now());
   const [remainingMs, setRemainingMs] = useState(() =>
     Math.max(0, room.nextLuckyEventAt - room.serverTime)
@@ -88,15 +89,31 @@ export const TopStatusBar: React.FC<TopStatusBarProps> = ({ room, myRole, onLeav
           </div>
         </div>
 
-        {/* Trạng thái Online của 2 nhân vật + Nút tắt/bật âm thanh */}
+        {/* Trạng thái Online của 2 nhân vật + Nút tắt/bật Nhạc nền & Hiệu ứng */}
         <div className="flex items-center gap-1 shrink-0">
           <button
             type="button"
-            onClick={() => setMuted(sound.toggleMute())}
-            title={muted ? 'Bật âm thanh' : 'Tắt âm thanh'}
-            className="p-1.5 rounded-full bg-[#f4e7d7] hover:bg-[#ead8c3] text-[#6b5244] active:scale-90 transition"
+            onClick={() => setBgmMuted(sound.toggleBgmMute())}
+            title={bgmMuted ? 'Bật nhạc nền (BGM)' : 'Tắt nhạc nền (BGM)'}
+            className={`p-1.5 rounded-full active:scale-90 transition ${
+              bgmMuted
+                ? 'bg-stone-200/80 text-stone-400 line-through'
+                : 'bg-amber-100 hover:bg-amber-200 text-amber-800'
+            }`}
           >
-            {muted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+            <Music className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setSfxMuted(sound.toggleSfxMute())}
+            title={sfxMuted ? 'Bật hiệu ứng (SFX)' : 'Tắt hiệu ứng (SFX)'}
+            className={`p-1.5 rounded-full active:scale-90 transition ${
+              sfxMuted
+                ? 'bg-stone-200/80 text-stone-400'
+                : 'bg-[#f4e7d7] hover:bg-[#ead8c3] text-[#6b5244]'
+            }`}
+          >
+            {sfxMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
           </button>
           <div className="flex items-center gap-1 px-2 py-1 rounded-full bg-sky-50 border border-sky-200 text-[11px] font-extrabold text-sky-900">
             <span

@@ -8,6 +8,7 @@ import type {
 } from '../../../shared/types';
 import { JOBS_CATALOG } from '../data/jobs';
 import { MINI_GAME_REGISTRY, type MiniGameResult } from '../minigames/registry';
+import { sound } from '../services/sound';
 
 interface JobsPanelProps {
   room: RoomState;
@@ -62,14 +63,26 @@ export const JobsPanel: React.FC<JobsPanelProps> = ({
   const myJobs = JOBS_CATALOG.filter((j) => j.role === myRole || j.role === 'both');
   const partnerJobs = JOBS_CATALOG.filter((j) => j.role !== myRole && j.role !== 'both');
 
+  // Tự chuyển nhạc nền sôi động khi đang trong màn Mini-Game
+  useEffect(() => {
+    sound.setBgmTheme(activeSession ? 'minigame' : 'home');
+    return () => {
+      sound.setBgmTheme('home');
+    };
+  }, [activeSession]);
+
   const handleStart = async (jobId: string, isMystery: boolean) => {
     const res = await onStartJob(jobId, isMystery, fastMode);
     if (res.ok && res.sessionId) {
+      sound.playPop();
       setActiveSession(res);
+    } else {
+      sound.playAlert();
     }
   };
 
   const handleStartPractice = (jobId: string) => {
+    sound.playPop();
     const def = JOBS_CATALOG.find((j) => j.id === jobId);
     setActiveSession({
       ok: true,
@@ -92,9 +105,12 @@ export const JobsPanel: React.FC<JobsPanelProps> = ({
     setActiveSession(null);
 
     if (isPractice) {
+      const ok = mgResult.score >= target;
+      if (ok) sound.playWin();
+      else sound.playFail();
       setResultModal({
         ok: true,
-        kpiReached: mgResult.score >= target,
+        kpiReached: ok,
         earned: 0,
         tip: 0,
         penalty: 0,
@@ -106,6 +122,8 @@ export const JobsPanel: React.FC<JobsPanelProps> = ({
     }
 
     const serverRes = await onCompleteJob(sid, mgResult.score, mgResult.hitRate);
+    if (serverRes.kpiReached) sound.playWin();
+    else sound.playFail();
     setResultModal({
       ...serverRes,
       score: mgResult.score,

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { MiniGameHud } from './MiniGameHud';
 import type { MiniGameProps } from './registry';
 import { useMiniGameTimer } from './useMiniGameTimer';
+import { sound } from '../services/sound';
 
 interface ObstacleEntity {
   id: number;
@@ -66,6 +67,7 @@ export const FoodDeliveryGame: React.FC<MiniGameProps> = ({
           const ny = e.y + 4.8;
           // Va chạm với shipper ở vùng y: 74..87
           if (ny >= 74 && ny <= 87 && e.lane === laneRef.current) {
+            sound.playHit();
             setHits((h) => h + 1);
             setTotalObs((t) => t + 1);
             setCombo(0);

@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Clock, Target, X } from 'lucide-react';
+import { sound } from '../services/sound';
 
 interface MiniGameHudProps {
   title: string;
@@ -26,6 +27,29 @@ export const MiniGameHud: React.FC<MiniGameHudProps> = ({
   const reached = score >= kpiTarget;
   const mins = Math.floor(timeLeft / 60);
   const secs = timeLeft % 60;
+
+  const prevScoreRef = useRef(score);
+  const kpiCelebratedRef = useRef(false);
+
+  // Tiếng tăng điểm & đạt KPI tự động cho cả 10 mini-game
+  useEffect(() => {
+    if (score > prevScoreRef.current) {
+      if (score >= kpiTarget && !kpiCelebratedRef.current) {
+        kpiCelebratedRef.current = true;
+        sound.playPerfect(2);
+      } else {
+        sound.playCombo(Math.max(1, combo));
+      }
+    }
+    prevScoreRef.current = score;
+  }, [score, combo, kpiTarget]);
+
+  // Tiếng tích-tắc 5 giây cuối
+  useEffect(() => {
+    if (timeLeft > 0 && timeLeft <= 5) {
+      sound.playTick(timeLeft <= 3);
+    }
+  }, [timeLeft]);
 
   return (
     <div className="bg-[#fffaf2] border-b-2 border-[#e4cfba] px-3 py-2 space-y-1.5 shrink-0">

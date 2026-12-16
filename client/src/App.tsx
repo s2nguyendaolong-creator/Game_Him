@@ -66,6 +66,14 @@ export default function App() {
     toastTimerRef.current = window.setTimeout(() => setToast(null), 2600);
   };
 
+  // Tự động đổi nhạc nền (BGM) êm dịu theo khu vực đang chơi
+  useEffect(() => {
+    if (!session) return;
+    if (activeTab === 'market') sound.setBgmTheme('shop');
+    else if (activeTab === 'farm') sound.setBgmTheme('farm');
+    else sound.setBgmTheme('home');
+  }, [activeTab, session]);
+
   useEffect(() => {
     if (!session) return;
 
@@ -144,6 +152,7 @@ export default function App() {
     });
 
     socket.on('pet:patted', (data: { pet: PetState; byRole: CharacterRole }) => {
+      sound.playBark(data.pet.id);
       setRoom((prev) => {
         if (!prev) return prev;
         return {
@@ -181,7 +190,9 @@ export default function App() {
 
     socket.on('pet:animation', (anim: PetActionAnimationEvent) => {
       if (anim.actionType === 'drink') sound.playWater();
-      else sound.playPop();
+      else if (anim.actionType === 'eat') sound.playEat();
+      else if (anim.actionType === 'spa') sound.playSpa();
+      else sound.playBark(anim.petId);
       setPetAnims((prev) => ({ ...prev, [anim.petId]: anim }));
       window.setTimeout(() => {
         setPetAnims((prev) =>
@@ -247,8 +258,13 @@ export default function App() {
                 'lucky:claim',
                 { eventId },
                 (res: { ok: boolean; error?: string; summary?: string }) => {
-                  if (!res.ok) showToast(res.error || 'Không nhận được sự kiện!');
-                  else showToast(`🍀 ${res.summary}`);
+                  if (!res.ok) {
+                    sound.playAlert();
+                    showToast(res.error || 'Không nhận được sự kiện!');
+                  } else {
+                    sound.playLucky();
+                    showToast(`🍀 ${res.summary}`);
+                  }
                 }
               )
             }
@@ -363,7 +379,7 @@ export default function App() {
                     sound.playAlert();
                     showToast(res.error || 'Không gieo được hạt!');
                   } else {
-                    sound.playPop();
+                    sound.playPlant();
                     showToast(res.message || 'Đã gieo hạt!');
                   }
                 }
@@ -376,7 +392,7 @@ export default function App() {
                 (res: { ok: boolean; error?: string; cropName?: string; yieldQty?: number }) => {
                   if (!res.ok) showToast(res.error || 'Chưa thu hoạch được!');
                   else {
-                    sound.playCoin();
+                    sound.playHarvest();
                     showToast(`🌾 Thu hoạch +${res.yieldQty} ${res.cropName} vào Kho!`);
                   }
                 }
@@ -420,7 +436,7 @@ export default function App() {
                     sound.playAlert();
                     showToast(res.error || 'Không cho ăn được!');
                   } else {
-                    sound.playPop();
+                    sound.playEat();
                     showToast(res.message || 'Đã cho ăn!');
                   }
                 }
@@ -433,7 +449,7 @@ export default function App() {
                 (res: { ok: boolean; error?: string; produceName?: string; yieldQty?: number }) => {
                   if (!res.ok) showToast(res.error || 'Chưa thu được!');
                   else {
-                    sound.playCoin();
+                    sound.playAnimal(animalType);
                     showToast(`🧺 Thu hoạch +${res.yieldQty} ${res.produceName} vào Kho!`);
                   }
                 }
@@ -446,7 +462,7 @@ export default function App() {
                 (res: { ok: boolean; error?: string; proceeds?: number; ratePct?: number }) => {
                   if (!res.ok) showToast(res.error || 'Không bán được!');
                   else {
-                    sound.playCoin();
+                    sound.playCashRegister();
                     showToast(
                       `💸 Bán thành công +${res.proceeds?.toLocaleString('vi-VN')}đ (${
                         (res.ratePct || 0) >= 0 ? `+${res.ratePct}%` : `${res.ratePct}%`
@@ -521,11 +537,15 @@ export default function App() {
             myRole={session.role}
             onSelectModel={(model: MainShopModel) =>
               socket.emit('shop:select_model', { model }, (res: { ok: boolean; error?: string }) => {
-                if (!res.ok) showToast(res.error || 'Lỗi chọn tiệm!');
-                else
+                if (!res.ok) {
+                  sound.playAlert();
+                  showToast(res.error || 'Lỗi chọn tiệm!');
+                } else {
+                  sound.playDoorbell();
                   showToast(
                     model === 'flower_shop' ? '💐 Đã mở Tiệm Hoa Tươi!' : '🏪 Đã mở Tiệm Tạp Hóa!'
                   );
+                }
               })
             }
             onBuyStock={(itemId, quantity, payFrom) =>
@@ -533,13 +553,17 @@ export default function App() {
                 'shop:buy_stock',
                 { itemId, quantity, payFrom },
                 (res: { ok: boolean; error?: string; totalCost?: number; discountApplied?: boolean }) => {
-                  if (!res.ok) showToast(res.error || 'Không nhập được hàng!');
-                  else
+                  if (!res.ok) {
+                    sound.playAlert();
+                    showToast(res.error || 'Không nhập được hàng!');
+                  } else {
+                    sound.playCoin();
                     showToast(
                       `📦 Đã nhập +${quantity} (-${res.totalCost?.toLocaleString('vi-VN')}đ)${
                         res.discountApplied ? ' [Giảm 10% Nam]' : ''
                       }`
                     );
+                  }
                 }
               )
             }
@@ -548,25 +572,41 @@ export default function App() {
                 'shop:liquidate',
                 { shopModel, itemId, quantity },
                 (res: { ok: boolean; error?: string; proceeds?: number; pnl?: number }) => {
-                  if (!res.ok) showToast(res.error || 'Không xả kho được!');
-                  else
+                  if (!res.ok) {
+                    sound.playAlert();
+                    showToast(res.error || 'Không xả kho được!');
+                  } else {
+                    if ((res.pnl || 0) >= 0) sound.playCashRegister();
+                    else sound.playAlert();
                     showToast(
                       (res.pnl || 0) < 0
                         ? `📉 Đã Cắt Lỗ thu về ${res.proceeds?.toLocaleString('vi-VN')}đ (Lỗ ${Math.abs(res.pnl || 0).toLocaleString('vi-VN')}đ)`
                         : `📈 Đã Chốt Lời thu về ${res.proceeds?.toLocaleString('vi-VN')}đ (+${res.pnl?.toLocaleString('vi-VN')}đ)`
                     );
+                  }
                 }
               )
             }
             onRefreshMarket={() =>
-              socket.emit('shop:refresh_market', () => showToast('🔄 Giá thị trường vừa biến động phiên mới!'))
+              socket.emit('shop:refresh_market', () => {
+                sound.playPop();
+                showToast('🔄 Giá thị trường vừa biến động phiên mới!');
+              })
             }
             onSellOrder={(shopModel, customerId, requiredItemIds, offeredItems) =>
               new Promise((resolve) => {
                 socket.emit(
                   'shop:sell_order',
                   { shopModel, customerId, requiredItemIds, offeredItems },
-                  resolve
+                  (res: { ok: boolean; isPerfect?: boolean; perfectMultiplier?: number }) => {
+                    if (res.ok) {
+                      if (res.isPerfect) sound.playPerfect(res.perfectMultiplier || 1);
+                      else sound.playCashRegister();
+                    } else {
+                      sound.playAlert();
+                    }
+                    resolve(res as never);
+                  }
                 );
               })
             }
@@ -589,6 +629,10 @@ export default function App() {
                 'pet:play_together',
                 { petId },
                 (res: { ok: boolean; message: string }) => {
+                  if (res.ok) {
+                    sound.playBark(petId);
+                    sound.playHeart();
+                  }
                   showToast(res.message);
                 }
               )
@@ -598,11 +642,15 @@ export default function App() {
                 'pet:vet_treat',
                 { petId },
                 (res: { ok: boolean; error?: string; cost?: number; nextCost?: number }) => {
-                  if (!res.ok) showToast(res.error || 'Chưa thể chữa bệnh!');
-                  else
+                  if (!res.ok) {
+                    sound.playAlert();
+                    showToast(res.error || 'Chưa thể chữa bệnh!');
+                  } else {
+                    sound.playSpa();
                     showToast(
                       `🩺 Đã chữa khỏi (-${res.cost?.toLocaleString('vi-VN')}đ)! Lần sau: ${res.nextCost?.toLocaleString('vi-VN')}đ`
                     );
+                  }
                 }
               )
             }
@@ -621,7 +669,13 @@ export default function App() {
           />
         )}
 
-        <BottomNav activeTab={activeTab} onSelect={setActiveTab} />
+        <BottomNav
+          activeTab={activeTab}
+          onSelect={(tab) => {
+            sound.playTab();
+            setActiveTab(tab);
+          }}
+        />
 
         {wardrobeOpen && (
           <WardrobeModal
