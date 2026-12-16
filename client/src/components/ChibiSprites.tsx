@@ -1,7 +1,7 @@
 import React, { useId } from 'react';
 import type { AvatarOutfit, CharacterRole } from '../../../shared/types';
 import { assetUrl, DEFAULT_CLIENT_OUTFITS } from '../data/avatarItems';
-import { FASHION_ITEM_MAP } from '../data/fashionShopCatalog';
+import { getFullSetSpriteUrl } from '../data/fashionShopCatalog';
 import type { PetAccessoryId } from '../services/petAccessories';
 
 export type PetMood = 'idle' | 'happy' | 'sleep' | 'sick' | 'eat';
@@ -55,16 +55,9 @@ export const FashionChibiAvatar: React.FC<FashionChibiProps> = ({
     o.hair,
   ];
 
-  const themeItem = o.themeSet ? FASHION_ITEM_MAP[o.themeSet] : undefined;
-  const hatItem = o.hat ? FASHION_ITEM_MAP[o.hat] : undefined;
-  const propItem = o.prop ? FASHION_ITEM_MAP[o.prop] : undefined;
-  const isLongDress =
-    o.themeSet?.startsWith('fest_aodai') || o.themeSet === 'fest_beach_sundress';
-  const isApron =
-    o.themeSet?.includes('apron') || o.themeSet === 'job_farmer_overall';
-
-  // Tỉ lệ khung PNG của BASICSBODY (~0.625 width/height)
-  const width = Math.round(size * 0.64);
+  const fullSetUrl = getFullSetSpriteUrl(role, o.themeSet);
+  // Tỉ lệ khung PNG chuẩn của BASICSBODY (444 x 700 px)
+  const width = Math.round(size * (fullSetUrl ? 0.72 : 444 / 700));
 
   return (
     <div
@@ -77,175 +70,42 @@ export const FashionChibiAvatar: React.FC<FashionChibiProps> = ({
     >
       {/* Bóng nền nhẹ dưới chân */}
       <div
-        className="absolute left-1/2 -translate-x-1/2 bottom-[4%] rounded-full bg-amber-900/20 blur-[1.5px]"
-        style={{ width: '58%', height: '7%' }}
+        className="absolute left-1/2 -translate-x-1/2 bottom-[3%] rounded-full bg-amber-900/20 blur-[1.5px]"
+        style={{ width: '58%', height: '6%' }}
       />
-      {layers.map((layerId, idx) => (
+
+      {fullSetUrl ? (
+        /* Bộ trang phục Full-Set vẽ tay đồng bộ 100% phong cách Adorable Home */
         <img
-          key={`${idx}-${layerId}`}
-          src={assetUrl(layerId)}
-          alt=""
+          src={fullSetUrl}
+          alt={o.themeSet}
           draggable={false}
-          className="absolute inset-0 w-full h-full object-contain drop-shadow-[0_1px_1px_rgba(0,0,0,0.06)]"
+          className="absolute inset-0 w-full h-full object-contain object-bottom drop-shadow-[0_2px_3px_rgba(92,69,56,0.16)]"
         />
-      ))}
+      ) : (
+        /* Model BASICSBODY 9 lớp tùy biến tự do */
+        layers.map((layerId, idx) => (
+          <img
+            key={`${idx}-${layerId}`}
+            src={assetUrl(layerId)}
+            alt=""
+            draggable={false}
+            className="absolute inset-0 w-full h-full object-contain drop-shadow-[0_1px_1px_rgba(0,0,0,0.06)]"
+          />
+        ))
+      )}
 
-      {/* Lớp SVG mở rộng: Trang phục chủ đề + Biểu cảm khuôn mặt 4 trạng thái + Mũ + Phụ kiện */}
-      <svg
-        viewBox="0 0 100 156"
-        className="absolute inset-0 w-full h-full pointer-events-none overflow-visible"
-      >
-        {/* 1. TRANG PHỤC CHỦ ĐỀ (Đồ đôi, Đồng phục nghề, Áo dài Tết, Noel, Đi biển) */}
-        {themeItem && (
-          <g>
-            {/* Thân áo / váy / tạp dề */}
-            <path
-              d={
-                isLongDress
-                  ? 'M32,68 Q50,62 68,68 L74,126 Q50,132 26,126 Z'
-                  : 'M31,68 Q50,63 69,68 L72,102 Q50,106 28,102 Z'
-              }
-              fill={themeItem.primaryColor}
-              stroke="#5c4538"
-              strokeWidth="2.2"
-              strokeLinejoin="round"
-            />
-            {/* Dây tạp dề hoặc cổ áo cao (Áo dài / Noel / Shipper) */}
-            {isApron ? (
-              <g>
-                <line x1="39" y1="62" x2="39" y2="74" stroke={themeItem.accentColor} strokeWidth="3" />
-                <line x1="61" y1="62" x2="61" y2="74" stroke={themeItem.accentColor} strokeWidth="3" />
-                <rect x="40" y="83" width="20" height="12" rx="3" fill={themeItem.accentColor} opacity="0.88" stroke="#5c4538" strokeWidth="1.2" />
-              </g>
-            ) : (
-              <path
-                d="M41,65 Q50,72 59,65"
-                fill="none"
-                stroke={themeItem.accentColor}
-                strokeWidth="3.5"
-                strokeLinecap="round"
-              />
-            )}
-            {/* Viền bông trắng Noel hoặc viền vàng Áo dài */}
-            {o.themeSet === 'fest_santa_suit' && (
-              <rect x="27" y="96" width="46" height="7" rx="3.5" fill="#ffffff" stroke="#5c4538" strokeWidth="1.2" />
-            )}
-            {o.themeSet?.startsWith('fest_aodai') && (
-              <line x1="50" y1="70" x2="50" y2="127" stroke={themeItem.accentColor} strokeWidth="2.2" strokeDasharray="3 2" />
-            )}
-            {/* Họa tiết / biểu tượng trên ngực áo */}
-            {themeItem.badge && (
-              <text x="50" y="88" textAnchor="middle" fontSize="13">
-                {themeItem.badge}
-              </text>
-            )}
-          </g>
-        )}
-
-        {/* 2. BIỂU CẢM KHUÔN MẶT ĐỘNG (4 trạng thái: normal / joy / tired / injured) */}
-        {expression === 'joy' && (
-          <g>
-            {/* Má hồng rạng rỡ + lấp lánh vui vẻ khi nhận tim / thắng KPI */}
-            <ellipse cx="35" cy="48" rx="5.5" ry="3" fill="#fb7185" opacity="0.55" />
-            <ellipse cx="65" cy="48" rx="5.5" ry="3" fill="#fb7185" opacity="0.55" />
-            <text x="74" y="34" fontSize="12">✨</text>
-            <text x="18" y="36" fontSize="10">💖</text>
-          </g>
-        )}
-        {expression === 'tired' && (
-          <g>
-            {/* Mí mắt mệt mỏi + hơi thở dài khi năng lượng < 20% */}
-            <rect x="33" y="38" width="13" height="5" rx="2" fill="#94a3b8" opacity="0.55" />
-            <rect x="54" y="38" width="13" height="5" rx="2" fill="#94a3b8" opacity="0.55" />
-            <path d="M72,30 L76,34 M76,30 L72,34" stroke="#60a5fa" strokeWidth="1.8" strokeLinecap="round" />
-            <text x="73" y="45" fontSize="11">💨</text>
-          </g>
-        )}
-        {expression === 'injured' && (
-          <g>
-            {/* Giọt mồ hôi trên thái dương + băng gạc chữ thập trên má khi bị thương */}
-            <path d="M72,30 Q76,37 72,41 Q68,37 72,30 Z" fill="#38bdf8" stroke="#0284c7" strokeWidth="1.1" />
-            <g transform="translate(34, 48) rotate(-14)">
-              <rect x="-6" y="-2.8" width="12" height="5.6" rx="1.6" fill="#ffffff" stroke="#ef4444" strokeWidth="1.1" />
-              <line x1="-2" y1="0" x2="2" y2="0" stroke="#ef4444" strokeWidth="1.2" />
-              <line x1="0" y1="-1.8" x2="0" y2="1.8" stroke="#ef4444" strokeWidth="1.2" />
-            </g>
-          </g>
-        )}
-
-        {/* 3. MŨ / BỜM / KHĂN ĐÓNG (hat) */}
-        {hatItem && (
-          <g>
-            {o.hat === 'hat_bear_ears' && (
-              <g>
-                <circle cx="30" cy="14" r="9" fill={hatItem.primaryColor} stroke="#5c4538" strokeWidth="2" />
-                <circle cx="30" cy="14" r="4.5" fill={hatItem.accentColor} />
-                <circle cx="70" cy="14" r="9" fill={hatItem.primaryColor} stroke="#5c4538" strokeWidth="2" />
-                <circle cx="70" cy="14" r="4.5" fill={hatItem.accentColor} />
-              </g>
-            )}
-            {o.hat === 'hat_bunny_ears' && (
-              <g>
-                <ellipse cx="36" cy="4" rx="5.5" ry="15" transform="rotate(-12 36 4)" fill="#ffffff" stroke="#5c4538" strokeWidth="1.8" />
-                <ellipse cx="36" cy="4" rx="2.5" ry="10" transform="rotate(-12 36 4)" fill="#f9a8d4" />
-                <ellipse cx="64" cy="4" rx="5.5" ry="15" transform="rotate(12 64 4)" fill="#ffffff" stroke="#5c4538" strokeWidth="1.8" />
-                <ellipse cx="64" cy="4" rx="2.5" ry="10" transform="rotate(12 64 4)" fill="#f9a8d4" />
-              </g>
-            )}
-            {o.hat === 'hat_sleep_mask' && (
-              <rect x="29" y="18" width="42" height="11" rx="5.5" fill={hatItem.primaryColor} stroke="#5c4538" strokeWidth="1.8" />
-            )}
-            {(o.hat === 'hat_straw_farmer' || o.hat === 'hat_sun_hat') && (
-              <g>
-                <ellipse cx="50" cy="18" rx="34" ry="7" fill={hatItem.primaryColor} stroke="#5c4538" strokeWidth="1.8" />
-                <path d="M32,17 Q50,-2 68,17 Z" fill={hatItem.primaryColor} stroke="#5c4538" strokeWidth="1.8" />
-                <path d="M33,15 Q50,19 67,15" fill="none" stroke={hatItem.accentColor} strokeWidth="3.5" />
-              </g>
-            )}
-            {o.hat === 'hat_shipper_helmet' && (
-              <g>
-                <path d="M24,24 Q50,-6 76,24 Z" fill={hatItem.primaryColor} stroke="#5c4538" strokeWidth="2" />
-                <rect x="30" y="18" width="40" height="7" rx="3.5" fill="#e0f2fe" stroke="#5c4538" strokeWidth="1.4" opacity="0.85" />
-              </g>
-            )}
-            {o.hat === 'hat_chef_toque' && (
-              <path d="M32,18 C24,6 36,-4 50,0 C64,-4 76,6 68,18 Z" fill="#ffffff" stroke="#5c4538" strokeWidth="1.8" />
-            )}
-            {o.hat === 'hat_tet_khan' && (
-              <g>
-                <rect x="28" y="8" width="44" height="12" rx="6" fill={hatItem.primaryColor} stroke="#5c4538" strokeWidth="1.8" />
-                <line x1="30" y1="14" x2="70" y2="14" stroke={hatItem.accentColor} strokeWidth="2.4" />
-              </g>
-            )}
-            {o.hat === 'hat_santa' && (
-              <g>
-                <path d="M27,20 Q48,-10 76,12 L68,20 Z" fill="#dc2626" stroke="#5c4538" strokeWidth="1.8" />
-                <rect x="26" y="17" width="48" height="7" rx="3.5" fill="#ffffff" stroke="#5c4538" strokeWidth="1.4" />
-                <circle cx="77" cy="13" r="5" fill="#ffffff" stroke="#5c4538" strokeWidth="1.4" />
-              </g>
-            )}
-          </g>
-        )}
-
-        {/* 4. PHỤ KIỆN KÈM THEO (Kính râm, Bó hoa, Gấu bông Hĩm) */}
-        {propItem && (
-          <g>
-            {o.prop === 'prop_sunglasses' && (
-              <g>
-                <rect x="31" y="38" width="16" height="10" rx="4" fill="#1e293b" stroke="#38bdf8" strokeWidth="1.6" />
-                <rect x="53" y="38" width="16" height="10" rx="4" fill="#1e293b" stroke="#38bdf8" strokeWidth="1.6" />
-                <line x1="47" y1="42" x2="53" y2="42" stroke="#38bdf8" strokeWidth="2" />
-              </g>
-            )}
-            {o.prop === 'prop_flower_bouquet' && (
-              <text x="78" y="96" fontSize="20">💐</text>
-            )}
-            {o.prop === 'prop_plush_corgi' && (
-              <text x="76" y="98" fontSize="18">🧸</text>
-            )}
-          </g>
-        )}
-      </svg>
+      {/* Biểu cảm cảm xúc nổi nhẹ bên cạnh nhân vật (không đè lệch lên nét vẽ khuôn mặt) */}
+      {expression !== 'normal' && (
+        <div
+          className="absolute top-[10%] right-[4%] z-10 flex items-center gap-0.5 drop-shadow-xs"
+          style={{ transform: facing === 'left' ? 'scaleX(-1)' : undefined }}
+        >
+          {expression === 'joy' && <span className="text-sm animate-bounce">💖✨</span>}
+          {expression === 'tired' && <span className="text-sm animate-pulse">💦💨</span>}
+          {expression === 'injured' && <span className="text-sm animate-pulse">🩹💧</span>}
+        </div>
+      )}
     </div>
   );
 };

@@ -103,7 +103,9 @@ export const WardrobeModal: React.FC<WardrobeModalProps> = ({
 
   const ownedSet = new Set(outfit.ownedItems || []);
   const previewOutfit: AvatarOutfit = { ...outfit, ...previewPatch };
-  const shopItems = FASHION_SHOP_ITEMS.filter((i) => i.collection === collection);
+  const shopItems = FASHION_SHOP_ITEMS.filter(
+    (i) => i.collection === collection && (!i.onlyRole || i.onlyRole === role)
+  );
 
   return (
     <div className="fixed inset-0 z-50 bg-stone-900/45 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
@@ -230,33 +232,39 @@ export const WardrobeModal: React.FC<WardrobeModalProps> = ({
                 </div>
               )}
 
-              {/* Danh sách 12 món trong bộ sưu tập đang chọn */}
-              <div className="grid grid-cols-2 gap-2">
+              {/* Danh sách bộ Full-Set vẽ tay đồng bộ phong cách Adorable Home */}
+              <div className="grid grid-cols-2 gap-2.5">
                 {shopItems.map((item) => {
                   const isOwned = ownedSet.has(item.id);
                   const isEquipped = outfit[item.slot] === item.id;
+                  const spriteSrc = item.sprites[role];
                   return (
                     <div
                       key={item.id}
                       onClick={() => setPreviewPatch({ [item.slot]: item.id })}
-                      className={`p-2.5 rounded-2xl border-2 space-y-1.5 cursor-pointer transition ${
+                      className={`p-2.5 rounded-2xl border-2 space-y-1.5 cursor-pointer transition flex flex-col justify-between ${
                         isEquipped
-                          ? 'border-rose-400 bg-rose-50/70'
+                          ? 'border-rose-400 bg-rose-50/70 shadow-xs'
                           : 'border-amber-100 bg-amber-50/30 hover:border-amber-300'
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="text-xl">{item.emoji}</span>
-                        <span
-                          className="w-4 h-4 rounded-full border border-stone-300 shrink-0"
-                          style={{ backgroundColor: item.primaryColor }}
-                        />
-                      </div>
-                      <div className="text-[11px] font-black text-stone-800 leading-tight">
-                        {item.name}
-                      </div>
-                      <div className="text-[9.5px] font-bold text-stone-500 leading-tight">
-                        {item.desc}
+                      <div className="space-y-1">
+                        {spriteSrc && (
+                          <div className="h-28 w-full rounded-xl bg-white/90 border border-amber-100 flex items-center justify-center p-1 overflow-hidden">
+                            <img
+                              src={spriteSrc}
+                              alt={item.name}
+                              draggable={false}
+                              className="h-full w-auto object-contain"
+                            />
+                          </div>
+                        )}
+                        <div className="text-[11px] font-black text-stone-800 leading-tight pt-0.5">
+                          {item.emoji} {item.name}
+                        </div>
+                        <div className="text-[9.5px] font-bold text-stone-500 leading-tight">
+                          {item.desc}
+                        </div>
                       </div>
                       <button
                         type="button"
