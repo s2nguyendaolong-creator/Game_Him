@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "description": "Nhà của Hĩm Xí - Game mô phỏng kinh doanh & cuộc sống 2 người chơi online (Mobile Web Co-op)",
+  "engines": {
+    "node": ">=22.13.0"
+  },
   "scripts": {
     "dev:server": "npm --prefix server run dev",
     "dev:client": "npm --prefix client run dev",
