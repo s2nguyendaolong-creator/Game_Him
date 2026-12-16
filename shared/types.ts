@@ -153,11 +153,20 @@ export interface FarmBarnItem {
   avgCost: number;
 }
 
+export type RenovationSlotId = 'wall' | 'floor' | 'curtain' | 'sofa' | 'rug_table' | 'pet_bed';
+
+export interface RoomRenovationState {
+  styles: Partial<Record<RenovationSlotId, string>>;
+  ownedStyles: string[]; // dạng "sofa:pink", "wall:mint"...
+  livingChestClaimed: boolean;
+}
+
 export interface RoomState {
   code: string;
   houseName: string;
   sharedFund: number; // Quỹ chung mua nhà / cửa hàng / nuôi Hĩm Xí
   houseLevel: number;
+  renovation: RoomRenovationState;
   mainShopModel: MainShopModel | null; // Mô hình kinh doanh chính: Bán Hoa hoặc Bán Tạp Hóa
   shopInventory: ShopInventoryItem[]; // Kho hàng đã nhập về để bán (kèm giá thị trường & độ tươi)
   shopCustomers: ShopCustomerState[]; // Sổ Khách Quen & Độ Thân Thiết

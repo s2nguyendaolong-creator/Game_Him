@@ -27,6 +27,8 @@ import type {
   PetId,
   PetState,
   PlayerState,
+  RenovationSlotId,
+  RoomRenovationState,
   RoomState,
 } from '../../shared/types.js';
 
@@ -604,6 +606,118 @@ export function addChatMessage(
   return msg;
 }
 
+const LIVING_SLOTS: RenovationSlotId[] = ['wall', 'floor', 'curtain', 'sofa', 'rug_table', 'pet_bed'];
+
+function parseRenovation(raw: unknown): RoomRenovationState {
+  const empty: RoomRenovationState = { styles: {}, ownedStyles: [], livingChestClaimed: false };
+  if (typeof raw !== 'string' || !raw || raw === '{}') return empty;
+  try {
+    const parsed = JSON.parse(raw) as Partial<RoomRenovationState>;
+    return {
+      styles: parsed.styles && typeof parsed.styles === 'object' ? parsed.styles : {},
+      ownedStyles: Array.isArray(parsed.ownedStyles) ? parsed.ownedStyles : [],
+      livingChestClaimed: Boolean(parsed.livingChestClaimed),
+    };
+  } catch {
+    return empty;
+  }
+}
+
+export function applyRoomRenovation(
+  roomCode: string,
+  slotId: RenovationSlotId,
+  styleId: string,
+  price: number,
+  label: string,
+  role: CharacterRole
+): { ok: boolean; error?: string; renovation?: RoomRenovationState } {
+  const row = db
+    .prepare('SELECT shared_fund, room_styles_json FROM rooms WHERE code = ?')
+    .get(roomCode) as { shared_fund: number; room_styles_json?: string } | undefined;
+  if (!row) return { ok: false, error: 'Không tìm thấy nhà.' };
+
+  const current = parseRenovation(row.room_styles_json);
+  const key = `${slotId}:${styleId}`;
+  const isDefault = styleId === 'default';
+  const alreadyOwned = isDefault || current.ownedStyles.includes(key);
+  const safePrice = Math.max(0, Math.floor(price));
+
+  if (!alreadyOwned) {
+    if (row.shared_fund < safePrice) {
+      return { ok: false, error: `Quỹ chung cần ${(safePrice / 1000).toFixed(0)}k để cải tạo mẫu này!` };
+    }
+    db.prepare('UPDATE rooms SET shared_fund = shared_fund - ? WHERE code = ?').run(safePrice, roomCode);
+    current.ownedStyles.push(key);
+  }
+
+  current.styles[slotId] = styleId;
+  db.prepare('UPDATE rooms SET room_styles_json = ? WHERE code = ?').run(
+    JSON.stringify(current),
+    roomCode
+  );
+
+  const player = db
+    .prepare('SELECT display_name FROM players WHERE room_code = ? AND role = ?')
+    .get(roomCode, role) as { display_name: string } | undefined;
+  addChatMessage(
+    roomCode,
+    role,
+    player?.display_name || (role === 'male' ? 'Anh Nam' : 'Chị Nữ'),
+    alreadyOwned
+      ? `vừa đổi phong cách phòng khách sang "${label}"! ✨`
+      : `vừa cải tạo "${label}" (-${(safePrice / 1000).toFixed(0)}k Quỹ chung)! 🔨✨`,
+    'system'
+  );
+
+  return { ok: true, renovation: current };
+}
+
+export function claimLivingRenovationChest(
+  roomCode: string,
+  role: CharacterRole
+): { ok: boolean; error?: string; reward?: number } {
+  const row = db
+    .prepare('SELECT room_styles_json FROM rooms WHERE code = ?')
+    .get(roomCode) as { room_styles_json?: string } | undefined;
+  if (!row) return { ok: false, error: 'Không tìm thấy nhà.' };
+
+  const current = parseRenovation(row.room_styles_json);
+  if (current.livingChestClaimed) {
+    return { ok: false, error: 'Hai bạn đã mở Rương Hoàn Thành Phòng Khách rồi!' };
+  }
+
+  const upgradedCount = LIVING_SLOTS.filter(
+    (slot) => current.styles[slot] && current.styles[slot] !== 'default'
+  ).length;
+  if (upgradedCount < LIVING_SLOTS.length) {
+    return {
+      ok: false,
+      error: `Cần cải tạo đủ ${LIVING_SLOTS.length}/${LIVING_SLOTS.length} mục Phòng Khách (hiện có ${upgradedCount}/6)!`,
+    };
+  }
+
+  const reward = 500000;
+  current.livingChestClaimed = true;
+  db.prepare('UPDATE rooms SET shared_fund = shared_fund + ?, room_styles_json = ? WHERE code = ?').run(
+    reward,
+    JSON.stringify(current),
+    roomCode
+  );
+
+  const player = db
+    .prepare('SELECT display_name FROM players WHERE room_code = ? AND role = ?')
+    .get(roomCode, role) as { display_name: string } | undefined;
+  addChatMessage(
+    roomCode,
+    role,
+    player?.display_name || (role === 'male' ? 'Anh Nam' : 'Chị Nữ'),
+    `đã mở Rương Hoàn Thành Phòng Khách 6/6 và nhận thưởng +500.000đ vào Quỹ chung! 🎁🎉`,
+    'fund'
+  );
+
+  return { ok: true, reward };
+}
+
 export function getRoomState(
   roomCode: string,
   onlineRoles: Set<CharacterRole>
@@ -703,6 +817,7 @@ export function getRoomState(
     houseName: String(freshRoom.house_name),
     sharedFund: Number(freshRoom.shared_fund),
     houseLevel,
+    renovation: parseRenovation(freshRoom.room_styles_json),
     mainShopModel: (freshRoom.main_shop_model as MainShopModel | null) || null,
     shopInventory,
     shopCustomers,

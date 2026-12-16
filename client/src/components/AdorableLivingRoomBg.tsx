@@ -1,22 +1,22 @@
 import React from 'react';
+import type { RenovationSlotId } from '../../../shared/types';
 import type { TimeOfDay } from '../utils/timeOfDay';
 
 interface AdorableLivingRoomBgProps {
   houseLevel: number;
   timeOfDay?: TimeOfDay;
+  roomStyles?: Partial<Record<RenovationSlotId, string>>;
 }
 
 /**
  * Phối cảnh Toàn Cảnh Rộng (980x560) phong cách Adorable Home
+ * - Hỗ trợ 6 Slot Cải Tạo x 3 Phong Cách kiểu Homescapes (Tường, Sàn, Rèm, Sofa, Thảm & Bàn trà, Góc Hĩm Xí)
  * - Hỗ trợ Chu kỳ Ngày / Chiều Hoàng Hôn / Tối (đèn vàng ấm tự động bật khi trời tối!)
- * - Trung tâm (Level 1): Phòng khách rộng rãi, cửa sổ ban công nắng, sofa sage, bàn trà, thảm tròn & góc Hĩm Xí
- * - Cánh Phải (Level 2): Khu Bếp & Bàn Ăn Pastel (mở bằng 500k Quỹ chung)
- * - Cánh Trái (Level 3): Góc Sân Chơi & Pet Spa cho Hĩm Xí (mở bằng 1.2tr Quỹ chung)
- * - Nâng cấp Toàn Nhà (Level 4): Dây đèn cổ tích, vườn ban công & xích đu mây (mở bằng 2.5tr Quỹ chung)
  */
 export const AdorableLivingRoomBg: React.FC<AdorableLivingRoomBgProps> = ({
   houseLevel,
   timeOfDay = 'morning',
+  roomStyles = {},
 }) => {
   const stroke = '#7c6254';
   const hasKitchen = houseLevel >= 2;
@@ -24,6 +24,68 @@ export const AdorableLivingRoomBg: React.FC<AdorableLivingRoomBgProps> = ({
   const hasGardenUpgrade = houseLevel >= 4;
   const isNight = timeOfDay === 'night';
   const isSunset = timeOfDay === 'sunset';
+
+  const wallStyle = roomStyles.wall || 'default';
+  const floorStyle = roomStyles.floor || 'default';
+  const curtainStyle = roomStyles.curtain || 'default';
+  const sofaStyle = roomStyles.sofa || 'default';
+  const rugStyle = roomStyles.rug_table || 'default';
+  const petBedStyle = roomStyles.pet_bed || 'default';
+
+  // Bảng màu động cho 6 Slot Cải Tạo
+  const wallTop =
+    wallStyle === 'mint'
+      ? isNight ? '#cde3da' : '#e6f7f0'
+      : wallStyle === 'blush'
+        ? isNight ? '#ead5dc' : '#fff0f4'
+        : isNight ? '#efe3d2' : isSunset ? '#fff3e2' : '#fff9ef';
+  const wallBottom =
+    wallStyle === 'mint'
+      ? isNight ? '#b9d4c9' : '#d2ece1'
+      : wallStyle === 'blush'
+        ? isNight ? '#dcc1ca' : '#fae0e8'
+        : isNight ? '#e0ceb8' : isSunset ? '#f5dcc2' : '#f5e6d1';
+
+  const floorTop =
+    floorStyle === 'nordic'
+      ? isNight ? '#dfd2be' : '#f5e8d4'
+      : floorStyle === 'walnut'
+        ? isNight ? '#9d7452' : '#bc8f66'
+        : isNight ? '#d9bc97' : isSunset ? '#edc49b' : '#edd0aa';
+  const floorBottom =
+    floorStyle === 'nordic'
+      ? isNight ? '#cebfa8' : '#e6d5bc'
+      : floorStyle === 'walnut'
+        ? isNight ? '#825d3f' : '#9c714c'
+        : isNight ? '#c8a378' : isSunset ? '#ddad80' : '#dfba8e';
+
+  const curtainFill =
+    curtainStyle === 'linen' ? '#f6ecd9' : curtainStyle === 'sky' ? '#d2ebf7' : '#f9dfe4';
+
+  const sofaBack =
+    sofaStyle === 'pink' ? '#f4bfc7' : sofaStyle === 'leather' ? '#b87b4b' : '#a9c5a0';
+  const sofaSeat =
+    sofaStyle === 'pink' ? '#fde2e6' : sofaStyle === 'leather' ? '#d0915c' : '#bed6b6';
+  const sofaArm =
+    sofaStyle === 'pink' ? '#eab0ba' : sofaStyle === 'leather' ? '#a56a3c' : '#9ab890';
+  const pillow1 =
+    sofaStyle === 'pink' ? '#fff3c4' : sofaStyle === 'leather' ? '#f5e6d3' : '#f4bfc7';
+  const pillow2 =
+    sofaStyle === 'pink' ? '#d2ebf7' : sofaStyle === 'leather' ? '#a9c5a0' : '#fae09e';
+
+  const rugFill =
+    rugStyle === 'japan' ? '#e8e2d0' : rugStyle === 'daisy' ? '#fff4cc' : '#fcf5e8';
+  const rugDash =
+    rugStyle === 'japan' ? '#8ca67c' : rugStyle === 'daisy' ? '#f4a261' : '#c3d4b8';
+  const tableFill =
+    rugStyle === 'japan' ? '#cfa476' : rugStyle === 'daisy' ? '#fff9e6' : '#f3d5b2';
+
+  const petOuter =
+    petBedStyle === 'princess' ? '#f9a8d4' : petBedStyle === 'woodhouse' ? '#93c5fd' : '#e2c2a2';
+  const petMid =
+    petBedStyle === 'princess' ? '#fce7f3' : petBedStyle === 'woodhouse' ? '#dbeafe' : '#f7e2c8';
+  const petInner =
+    petBedStyle === 'princess' ? '#fff1f2' : petBedStyle === 'woodhouse' ? '#eff6ff' : '#fff5e6';
 
   return (
     <svg
@@ -33,12 +95,12 @@ export const AdorableLivingRoomBg: React.FC<AdorableLivingRoomBgProps> = ({
     >
       <defs>
         <linearGradient id="ahw-wall" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={isNight ? '#efe3d2' : isSunset ? '#fff3e2' : '#fff9ef'} />
-          <stop offset="100%" stopColor={isNight ? '#e0ceb8' : isSunset ? '#f5dcc2' : '#f5e6d1'} />
+          <stop offset="0%" stopColor={wallTop} />
+          <stop offset="100%" stopColor={wallBottom} />
         </linearGradient>
         <linearGradient id="ahw-floor" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={isNight ? '#d9bc97' : isSunset ? '#edc49b' : '#edd0aa'} />
-          <stop offset="100%" stopColor={isNight ? '#c8a378' : isSunset ? '#ddad80' : '#dfba8e'} />
+          <stop offset="0%" stopColor={floorTop} />
+          <stop offset="100%" stopColor={floorBottom} />
         </linearGradient>
         <linearGradient id="ahw-sky" x1="0" y1="0" x2="0" y2="1">
           {isNight ? (
@@ -152,9 +214,9 @@ export const AdorableLivingRoomBg: React.FC<AdorableLivingRoomBgProps> = ({
         <line x1="413" y1="73" x2="413" y2="197" stroke={stroke} strokeWidth="1.4" />
         <line x1="339" y1="138" x2="487" y2="138" stroke="#fffaf0" strokeWidth="4" />
         <line x1="339" y1="138" x2="487" y2="138" stroke={stroke} strokeWidth="1.2" />
-        {/* Rèm voan hồng phấn buộc 2 bên */}
-        <path d="M324,62 L362,62 C356,112 346,154 334,210 L320,210 C322,152 324,106 324,62 Z" fill="#f9dfe4" stroke={stroke} strokeWidth="1.6" />
-        <path d="M502,62 L464,62 C470,112 480,154 492,210 L506,210 C504,152 502,106 502,62 Z" fill="#f9dfe4" stroke={stroke} strokeWidth="1.6" />
+        {/* Rèm cửa sổ theo phong cách đã chọn */}
+        <path d="M324,62 L362,62 C356,112 346,154 334,210 L320,210 C322,152 324,106 324,62 Z" fill={curtainFill} stroke={stroke} strokeWidth="1.6" />
+        <path d="M502,62 L464,62 C470,112 480,154 492,210 L506,210 C504,152 502,106 502,62 Z" fill={curtainFill} stroke={stroke} strokeWidth="1.6" />
         <line x1="314" y1="60" x2="512" y2="60" stroke="#9d7b66" strokeWidth="4.5" strokeLinecap="round" />
 
         {/* Vệt nắng vàng chiếu chéo xuống sàn gỗ */}
@@ -190,35 +252,35 @@ export const AdorableLivingRoomBg: React.FC<AdorableLivingRoomBgProps> = ({
         <path d="M300,226 Q296,192 302,172 Q314,188 305,218 Z" fill="#6fa36c" stroke={stroke} strokeWidth="1.5" />
 
         {/* Thảm tròn lớn giữa phòng khách */}
-        <ellipse cx="490" cy="398" rx="164" ry="68" fill="#fcf5e8" stroke="#d9c6af" strokeWidth="2.4" />
-        <ellipse cx="490" cy="398" rx="142" ry="56" fill="none" stroke="#c3d4b8" strokeWidth="3" strokeDasharray="9 7" />
+        <ellipse cx="490" cy="398" rx="164" ry="68" fill={rugFill} stroke="#d9c6af" strokeWidth="2.4" />
+        <ellipse cx="490" cy="398" rx="142" ry="56" fill="none" stroke={rugDash} strokeWidth="3" strokeDasharray="9 7" />
 
-        {/* Ghế Sofa xanh sage 3 chỗ ngồi (x: 420..620) */}
+        {/* Ghế Sofa 3 chỗ ngồi theo phong cách đã cải tạo */}
         <ellipse cx="520" cy="285" rx="108" ry="16" fill="#b89572" opacity="0.38" />
-        <rect x="424" y="206" width="192" height="58" rx="16" fill="#a9c5a0" stroke={stroke} strokeWidth="2.1" />
-        <rect x="416" y="236" width="208" height="40" rx="12" fill="#bed6b6" stroke={stroke} strokeWidth="2.1" />
-        <rect x="410" y="222" width="22" height="54" rx="9" fill="#9ab890" stroke={stroke} strokeWidth="2" />
-        <rect x="608" y="222" width="22" height="54" rx="9" fill="#9ab890" stroke={stroke} strokeWidth="2" />
+        <rect x="424" y="206" width="192" height="58" rx="16" fill={sofaBack} stroke={stroke} strokeWidth="2.1" />
+        <rect x="416" y="236" width="208" height="40" rx="12" fill={sofaSeat} stroke={stroke} strokeWidth="2.1" />
+        <rect x="410" y="222" width="22" height="54" rx="9" fill={sofaArm} stroke={stroke} strokeWidth="2" />
+        <rect x="608" y="222" width="22" height="54" rx="9" fill={sofaArm} stroke={stroke} strokeWidth="2" />
         <line x1="428" y1="276" x2="428" y2="288" stroke="#8d6b55" strokeWidth="5" strokeLinecap="round" />
         <line x1="612" y1="276" x2="612" y2="288" stroke="#8d6b55" strokeWidth="5" strokeLinecap="round" />
         {/* Gối ôm pastel trên sofa */}
-        <rect x="444" y="216" width="32" height="26" rx="9" transform="rotate(-8 460 229)" fill="#f4bfc7" stroke={stroke} strokeWidth="1.6" />
-        <rect x="564" y="216" width="32" height="26" rx="9" transform="rotate(8 580 229)" fill="#fae09e" stroke={stroke} strokeWidth="1.6" />
+        <rect x="444" y="216" width="32" height="26" rx="9" transform="rotate(-8 460 229)" fill={pillow1} stroke={stroke} strokeWidth="1.6" />
+        <rect x="564" y="216" width="32" height="26" rx="9" transform="rotate(8 580 229)" fill={pillow2} stroke={stroke} strokeWidth="1.6" />
 
         {/* Bàn trà gỗ tròn phía trước sofa */}
         <ellipse cx="518" cy="378" rx="52" ry="22" fill="#c2a17f" opacity="0.34" />
         <line x1="490" y1="358" x2="486" y2="378" stroke="#9b785d" strokeWidth="4" strokeLinecap="round" />
         <line x1="546" y1="358" x2="550" y2="378" stroke="#9b785d" strokeWidth="4" strokeLinecap="round" />
-        <ellipse cx="518" cy="352" rx="52" ry="22" fill="#f3d5b2" stroke={stroke} strokeWidth="2" />
+        <ellipse cx="518" cy="352" rx="52" ry="22" fill={tableFill} stroke={stroke} strokeWidth="2" />
         <rect x="498" y="340" width="11" height="9" rx="3" fill="#fffaf0" stroke={stroke} strokeWidth="1.3" />
         <ellipse cx="534" cy="346" rx="6" ry="8" fill="#b7d9e0" stroke={stroke} strokeWidth="1.3" />
         <circle cx="531" cy="336" r="3.8" fill="#ffffff" stroke={stroke} strokeWidth="1" />
         <circle cx="538" cy="338" r="3.8" fill="#fde047" stroke={stroke} strokeWidth="1" />
 
-        {/* Ổ nệm & 2 bát ăn của Hĩm Xí */}
-        <ellipse cx="348" cy="348" rx="46" ry="21" fill="#e2c2a2" stroke={stroke} strokeWidth="2" />
-        <ellipse cx="348" cy="344" rx="41" ry="17" fill="#f7e2c8" stroke={stroke} strokeWidth="1.7" />
-        <ellipse cx="348" cy="345" rx="28" ry="11" fill="#fff5e6" stroke="#d8b590" strokeWidth="1.3" />
+        {/* Ổ nệm & 2 bát ăn của Hĩm Xí theo phong cách cải tạo */}
+        <ellipse cx="348" cy="348" rx="46" ry="21" fill={petOuter} stroke={stroke} strokeWidth="2" />
+        <ellipse cx="348" cy="344" rx="41" ry="17" fill={petMid} stroke={stroke} strokeWidth="1.7" />
+        <ellipse cx="348" cy="345" rx="28" ry="11" fill={petInner} stroke={petOuter} strokeWidth="1.3" />
         <ellipse cx="318" cy="382" rx="13" ry="6" fill="#9bc4cb" stroke={stroke} strokeWidth="1.5" />
         <ellipse cx="352" cy="388" rx="13" ry="6" fill="#f4bfc7" stroke={stroke} strokeWidth="1.5" />
 

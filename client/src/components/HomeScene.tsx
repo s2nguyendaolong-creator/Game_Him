@@ -1,9 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Check, ChevronLeft, ChevronRight, Droplets, Expand, Lock, ShieldCheck, Shirt, Sparkles, Trash2, Utensils, X } from 'lucide-react';
-import type { CharacterRole, HeartBurstEvent, PetActionAnimationEvent, PetId, RoomState } from '../../../shared/types';
+import { Check, ChevronLeft, ChevronRight, Droplets, Expand, Gift, Hammer, Lock, ShieldCheck, Shirt, Sparkles, Trash2, Utensils, X } from 'lucide-react';
+import type { CharacterRole, HeartBurstEvent, PetActionAnimationEvent, PetId, RenovationSlotId, RoomState } from '../../../shared/types';
 import { FURNITURE_CATALOG } from '../data/furnitureCatalog';
 import { HOUSE_EXPANSION_PLANS } from '../data/houseExpansions';
+import { LIVING_RENOVATION_SLOTS } from '../data/renovationCatalog';
+import { AdorableFurnitureSprite } from './AdorableFurnitureSprite';
 import { AdorableLivingRoomBg } from './AdorableLivingRoomBg';
 import { FemaleChibi, HimCorgiSprite, MaleChibi, XiPoodleSprite, type PetMood } from './ChibiSprites';
 import { loadPetAccessories, onPetAccessoryChange, type PetAccessoryId } from '../services/petAccessories';
@@ -33,6 +35,8 @@ interface HomeSceneProps {
   onBuyFurniture: (furnitureId: string, x: number, y: number) => void;
   onMoveFurniture: (placementId: string, x: number, y: number) => void;
   onRemoveFurniture: (placementId: string) => void;
+  onRenovateRoom: (slotId: RenovationSlotId, styleId: string, price: number, label: string) => void;
+  onClaimLivingChest: () => void;
 }
 
 const WORLD_WIDTH = 980;
@@ -53,6 +57,8 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
   onBuyFurniture,
   onMoveFurniture,
   onRemoveFurniture,
+  onRenovateRoom,
+  onClaimLivingChest,
 }) => {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const dragStateRef = useRef({ active: false, startX: 0, startScrollLeft: 0, moved: false });
@@ -60,6 +66,10 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
   const [expandModalOpen, setExpandModalOpen] = useState(false);
   const [modalTab, setModalTab] = useState<'expand' | 'decor'>('expand');
   const [movingFurnitureId, setMovingFurnitureId] = useState<string | null>(null);
+  const [renovateOpen, setRenovateOpen] = useState(false);
+  const [activeSlotId, setActiveSlotId] = useState<RenovationSlotId>('sofa');
+  const [previewStyles, setPreviewStyles] = useState<Partial<Record<RenovationSlotId, string>>>({});
+  const [makeoverFx, setMakeoverFx] = useState<{ id: number; x: number; y: number } | null>(null);
   const [timeMode, setTimeMode] = useState<TimeOfDayMode>(() => loadTimeOfDayMode());
   const [, setTimeTick] = useState(0);
   const [petAcc, setPetAcc] = useState<Record<PetId, PetAccessoryId>>(() => loadPetAccessories());
@@ -168,6 +178,27 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
   const currentPlan =
     HOUSE_EXPANSION_PLANS.find((p) => p.level === room.houseLevel) || HOUSE_EXPANSION_PLANS[0];
 
+  const mergedRoomStyles = {
+    ...(room.renovation?.styles || {}),
+    ...previewStyles,
+  };
+  const upgradedSlotsCount = LIVING_RENOVATION_SLOTS.filter((s) => {
+    const val = room.renovation?.styles?.[s.id];
+    return Boolean(val && val !== 'default');
+  }).length;
+  const activeSlotDef =
+    LIVING_RENOVATION_SLOTS.find((s) => s.id === activeSlotId) || LIVING_RENOVATION_SLOTS[0];
+
+  const handleOpenRenovate = () => {
+    sound.playPop();
+    setRenovateOpen(true);
+    setPreviewStyles({});
+    const el = scrollRef.current;
+    if (el) {
+      el.scrollTo({ left: Math.max(0, (WORLD_WIDTH - el.clientWidth) / 2), behavior: 'smooth' });
+    }
+  };
+
   return (
     <div className="relative flex-1 w-full overflow-hidden flex flex-col bg-[#f5eadc]">
       {/* Thanh trạng thái Hĩm & Xí cố định phía trên (bấm để mở ngay Chăm Sóc Pet) */}
@@ -245,7 +276,40 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
           style={{ width: `${WORLD_WIDTH}px` }}
           className="relative h-full select-none"
         >
-          <AdorableLivingRoomBg houseLevel={room.houseLevel} timeOfDay={timeOfDay} />
+          <AdorableLivingRoomBg
+            houseLevel={room.houseLevel}
+            timeOfDay={timeOfDay}
+            roomStyles={mergedRoomStyles}
+          />
+
+          {/* Hiệu ứng Lột Xác (Makeover Dust & Sparkle Burst) kiểu Homescapes */}
+          <AnimatePresence>
+            {makeoverFx && (
+              <div
+                key={makeoverFx.id}
+                style={{ left: `${makeoverFx.x}%`, top: `${makeoverFx.y}%` }}
+                className="absolute -translate-x-1/2 -translate-y-1/2 pointer-events-none z-40"
+              >
+                {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
+                  const angle = (i / 8) * Math.PI * 2;
+                  const dx = Math.cos(angle) * 52;
+                  const dy = Math.sin(angle) * 38;
+                  return (
+                    <motion.span
+                      key={i}
+                      initial={{ x: 0, y: 0, scale: 0.4, opacity: 1 }}
+                      animate={{ x: dx, y: dy, scale: [0.6, 1.4, 0.2], opacity: [1, 1, 0] }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: 0.85, ease: 'easeOut' }}
+                      className="absolute text-xl"
+                    >
+                      {i % 2 === 0 ? '✨' : '☁️'}
+                    </motion.span>
+                  );
+                })}
+              </div>
+            )}
+          </AnimatePresence>
 
           {/* Hiệu ứng hạt nắng lấp lánh (Sáng/Chiều) hoặc đom đóm ấm áp (Tối) */}
           <div className="absolute inset-0 pointer-events-none overflow-hidden z-[5]">
@@ -322,7 +386,7 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
                     </button>
                   </div>
                 )}
-                <span className="text-3xl drop-shadow-sm">{meta.emoji}</span>
+                <AdorableFurnitureSprite furnitureId={placement.furnitureId} size={90} />
               </div>
             );
           })}
@@ -663,54 +727,217 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
         </div>
       </div>
 
-      {/* Cụm nút nổi cố định góc dưới: Mở Rộng Nhà | Cho Ăn & Uống Nước | Tủ Đồ */}
-      <div className="absolute left-2.5 right-2.5 bottom-8 z-30 flex items-center justify-between gap-1.5 pointer-events-none">
-        <button
-          type="button"
-          onClick={() => setExpandModalOpen(true)}
-          className="pointer-events-auto flex items-center gap-1 px-2.5 py-2 rounded-full bg-[#fffaf2] hover:bg-[#fff3e0] border-2 border-[#d9b89c] text-[#6b5244] text-[11px] font-black shadow-md active:scale-95 transition"
-        >
-          <Expand className="w-3.5 h-3.5 text-[#75a872]" />
-          <span>Cấp {room.houseLevel}/4</span>
-        </button>
+      {/* Cụm nút nổi cố định góc dưới (ẩn đi khi đang mở thanh Cải Tạo Homescapes) */}
+      {!renovateOpen && (
+        <div className="absolute left-2 right-2 bottom-8 z-30 flex items-center justify-between gap-1 pointer-events-none">
+          <div className="pointer-events-auto flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setExpandModalOpen(true)}
+              className="flex items-center gap-1 px-2.5 py-2 rounded-full bg-[#fffaf2] hover:bg-[#fff3e0] border-2 border-[#d9b89c] text-[#6b5244] text-[10.5px] font-black shadow-md active:scale-95 transition"
+            >
+              <Expand className="w-3.5 h-3.5 text-[#75a872]" />
+              <span>Cấp {room.houseLevel}/4</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleOpenRenovate}
+              className="flex items-center gap-1 px-2.5 py-2 rounded-full bg-gradient-to-r from-amber-100 to-rose-100 hover:brightness-105 border-2 border-amber-300 text-[#6b462c] text-[10.5px] font-black shadow-md active:scale-95 transition"
+              title="Cải tạo 6 mục Phòng Khách theo 3 phong cách"
+            >
+              <Hammer className="w-3.5 h-3.5 text-amber-600" />
+              <span>Cải Tạo ({upgradedSlotsCount}/6)</span>
+            </button>
+          </div>
 
-        {/* Nút Cho Ăn & Cho Uống Nước nhanh ngay trên giao diện chính */}
-        <div className="pointer-events-auto flex items-center gap-1.5">
+          <div className="pointer-events-auto flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => {
+                const target: PetId = him.hunger <= xi.hunger ? 'him' : 'xi';
+                onQuickFeed(target);
+              }}
+              className="flex items-center gap-1 px-2 py-2 rounded-full bg-[#fff3d6] hover:bg-[#ffe9b8] border-2 border-[#e0b878] text-[#7a4f25] text-[10.5px] font-black shadow-md active:scale-95 transition"
+              title="Cho bé đói hơn ăn Hạt Dinh Dưỡng (30k Quỹ chung)"
+            >
+              <Utensils className="w-3.5 h-3.5 text-[#d4822a]" />
+              <span>Ăn</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                onQuickDrink('him');
+                window.setTimeout(() => onQuickDrink('xi'), 350);
+              }}
+              className="flex items-center gap-1 px-2 py-2 rounded-full bg-[#e3f5fa] hover:bg-[#cdecf5] border-2 border-[#94c9d8] text-[#2c6273] text-[10.5px] font-black shadow-md active:scale-95 transition"
+              title="Rót nước mát cho cả Hĩm & Xí uống (Miễn phí)"
+            >
+              <Droplets className="w-3.5 h-3.5 text-[#3b9bb8]" />
+              <span>Nước</span>
+            </button>
+          </div>
+
           <button
             type="button"
-            onClick={() => {
-              const target: PetId = him.hunger <= xi.hunger ? 'him' : 'xi';
-              onQuickFeed(target);
-            }}
-            className="flex items-center gap-1 px-2.5 py-2 rounded-full bg-[#fff3d6] hover:bg-[#ffe9b8] border-2 border-[#e0b878] text-[#7a4f25] text-[11px] font-black shadow-md active:scale-95 transition"
-            title="Cho bé đói hơn ăn Hạt Dinh Dưỡng (30k Quỹ chung)"
+            onClick={onOpenWardrobe}
+            className="pointer-events-auto flex items-center gap-1 px-2.5 py-2 rounded-full bg-[#fffaf2] hover:bg-[#fff3e0] border-2 border-[#d9b89c] text-[#6b5244] text-[10.5px] font-black shadow-md active:scale-95 transition"
           >
-            <Utensils className="w-3.5 h-3.5 text-[#d4822a]" />
-            <span>Cho Ăn</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              onQuickDrink('him');
-              window.setTimeout(() => onQuickDrink('xi'), 350);
-            }}
-            className="flex items-center gap-1 px-2.5 py-2 rounded-full bg-[#e3f5fa] hover:bg-[#cdecf5] border-2 border-[#94c9d8] text-[#2c6273] text-[11px] font-black shadow-md active:scale-95 transition"
-            title="Rót nước mát cho cả Hĩm & Xí uống (Miễn phí)"
-          >
-            <Droplets className="w-3.5 h-3.5 text-[#3b9bb8]" />
-            <span>Uống Nước</span>
+            <Shirt className="w-3.5 h-3.5 text-[#e0899a]" /> Tủ Đồ
           </button>
         </div>
+      )}
 
-        <button
-          type="button"
-          onClick={onOpenWardrobe}
-          className="pointer-events-auto flex items-center gap-1 px-3 py-2 rounded-full bg-[#fffaf2] hover:bg-[#fff3e0] border-2 border-[#d9b89c] text-[#6b5244] text-[11px] font-black shadow-md active:scale-95 transition"
-        >
-          <Shirt className="w-3.5 h-3.5 text-[#e0899a]" /> Tủ Đồ
-        </button>
-      </div>
+      {/* Thanh Cải Tạo Phòng Khách kiểu Homescapes (xem trước trực tiếp 3 phong cách + Rương 6/6) */}
+      <AnimatePresence>
+        {renovateOpen && (
+          <motion.div
+            initial={{ y: 120, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 120, opacity: 0 }}
+            className="absolute inset-x-2 bottom-2 z-40 bg-[#fffaf2]/97 backdrop-blur-md rounded-3xl border-2 border-[#dfb88f] shadow-2xl p-3 space-y-2"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="text-xs font-black text-[#5c4538]">
+                    🔨 Cải Tạo Phòng Khách ({upgradedSlotsCount}/6)
+                  </span>
+                  {upgradedSlotsCount >= 6 && !room.renovation?.livingChestClaimed && (
+                    <button
+                      type="button"
+                      onClick={onClaimLivingChest}
+                      className="px-2 py-0.5 rounded-full bg-gradient-to-r from-amber-400 to-rose-400 text-white text-[10px] font-black shadow-xs animate-bounce flex items-center gap-0.5"
+                    >
+                      <Gift className="w-3 h-3" /> Nhận Rương +500k!
+                    </button>
+                  )}
+                  {room.renovation?.livingChestClaimed && (
+                    <span className="px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[9.5px] font-black">
+                      ✓ Đã nhận Rương
+                    </span>
+                  )}
+                </div>
+                <div className="h-1.5 mt-1 rounded-full bg-[#efe2d2] overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-r from-amber-400 to-emerald-500 transition-all duration-300"
+                    style={{ width: `${Math.round((upgradedSlotsCount / 6) * 100)}%` }}
+                  />
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setRenovateOpen(false);
+                  setPreviewStyles({});
+                }}
+                className="p-1.5 rounded-full bg-[#f4e7d7] text-[#6b5244] shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* 6 Slot kiến trúc Phòng Khách */}
+            <div className="flex gap-1 overflow-x-auto pb-0.5">
+              {LIVING_RENOVATION_SLOTS.map((slot) => {
+                const isUpgraded = Boolean(
+                  room.renovation?.styles?.[slot.id] && room.renovation.styles[slot.id] !== 'default'
+                );
+                const active = activeSlotId === slot.id;
+                return (
+                  <button
+                    key={slot.id}
+                    type="button"
+                    onClick={() => {
+                      sound.playPop();
+                      setActiveSlotId(slot.id);
+                    }}
+                    className={`px-2.5 py-1 rounded-xl text-[10.5px] font-black shrink-0 flex items-center gap-1 border transition ${
+                      active
+                        ? 'bg-[#6b5244] text-white border-[#6b5244]'
+                        : isUpgraded
+                          ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                          : 'bg-white text-[#6b5244] border-[#e4cfba]'
+                    }`}
+                  >
+                    <span>{slot.emoji}</span>
+                    <span>{slot.name}</span>
+                    {isUpgraded && <span className="text-[9px]">✓</span>}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* 3 Phương án phong cách của Slot đang chọn */}
+            <div className="grid grid-cols-3 gap-1.5">
+              {activeSlotDef.options.map((opt) => {
+                const currentApplied = room.renovation?.styles?.[activeSlotDef.id] || 'default';
+                const currentPreview = previewStyles[activeSlotDef.id] ?? currentApplied;
+                const isOwned =
+                  opt.id === 'default' ||
+                  (room.renovation?.ownedStyles || []).includes(`${activeSlotDef.id}:${opt.id}`);
+                const isApplied = currentApplied === opt.id;
+                const isSelected = currentPreview === opt.id;
+
+                return (
+                  <div
+                    key={opt.id}
+                    onClick={() => {
+                      sound.playPop();
+                      setPreviewStyles((prev) => ({ ...prev, [activeSlotDef.id]: opt.id }));
+                    }}
+                    className={`p-2 rounded-2xl border-2 cursor-pointer transition flex flex-col justify-between gap-1.5 ${
+                      isSelected
+                        ? 'border-amber-500 bg-amber-50/70 shadow-xs'
+                        : 'border-[#e6d5c1] bg-white'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className="w-6 h-6 rounded-full border-2 border-[#7c6254]/40 shrink-0"
+                        style={{
+                          background: `linear-gradient(135deg, ${opt.swatch} 55%, ${opt.accent} 55%)`,
+                        }}
+                      />
+                      <span className="text-[10px] font-black text-[#5c4538] leading-tight">
+                        {opt.label}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={isApplied}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onRenovateRoom(activeSlotDef.id, opt.id, opt.price, `${activeSlotDef.name} - ${opt.label}`);
+                        setPreviewStyles((prev) => {
+                          const next = { ...prev };
+                          delete next[activeSlotDef.id];
+                          return next;
+                        });
+                        setMakeoverFx({
+                          id: Date.now(),
+                          x: activeSlotDef.fxPos.x,
+                          y: activeSlotDef.fxPos.y,
+                        });
+                        window.setTimeout(() => setMakeoverFx(null), 950);
+                      }}
+                      className={`w-full py-1 rounded-xl text-[10px] font-black transition active:scale-95 ${
+                        isApplied
+                          ? 'bg-emerald-100 text-emerald-700'
+                          : isOwned
+                            ? 'bg-emerald-500 text-white'
+                            : 'bg-amber-400 hover:bg-amber-500 text-amber-950'
+                      }`}
+                    >
+                      {isApplied ? '✓ Đang dùng' : isOwned ? 'Dùng ngay' : `Mua ${opt.price / 1000}k`}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Gợi ý thao tác ở đáy */}
       <div className="absolute bottom-1.5 left-1/2 -translate-x-1/2 z-20 px-3 py-0.5 rounded-full bg-[#fffaf2]/85 border border-[#e6d5c1] text-[10px] font-bold text-[#7a6254] pointer-events-none whitespace-nowrap">
@@ -776,7 +1003,9 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
                       className="p-2.5 rounded-2xl bg-white border border-[#e6d5c1] flex items-center justify-between gap-2"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="text-2xl">{item.emoji}</span>
+                        <div className="w-12 h-12 rounded-xl bg-[#fffaf2] border border-[#ead9c6] flex items-center justify-center shrink-0">
+                          <AdorableFurnitureSprite furnitureId={item.id} size={46} />
+                        </div>
                         <div className="min-w-0">
                           <div className="text-xs font-black text-[#5c4538] truncate">{item.name}</div>
                           <div className="text-[10px] font-semibold text-[#8a6f5e] truncate">

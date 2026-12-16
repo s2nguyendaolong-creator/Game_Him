@@ -192,6 +192,7 @@ export function initDatabase(): void {
     `ALTER TABLE players ADD COLUMN energy_updated_at INTEGER NOT NULL DEFAULT 0`,
     `ALTER TABLE rooms ADD COLUMN main_shop_model TEXT`,
     `ALTER TABLE rooms ADD COLUMN farm_plot_count INTEGER NOT NULL DEFAULT 6`,
+    `ALTER TABLE rooms ADD COLUMN room_styles_json TEXT NOT NULL DEFAULT '{}'`,
     `ALTER TABLE shop_inventory ADD COLUMN freshness REAL NOT NULL DEFAULT 100`,
     `ALTER TABLE shop_inventory ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0`,
     `ALTER TABLE pets ADD COLUMN social_bond REAL NOT NULL DEFAULT 100`,

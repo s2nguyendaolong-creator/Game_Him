@@ -10,6 +10,7 @@ import type {
   MainShopModel,
   PetActionAnimationEvent,
   PetId,
+  RenovationSlotId,
 } from '../../shared/types.js';
 import {
   buyAnimalPen,
@@ -47,8 +48,10 @@ import {
 } from './petService.js';
 import {
   addChatMessage,
+  applyRoomRenovation,
   buyAndPlaceFurniture,
   buyFashionItem,
+  claimLivingRenovationChest,
   contributeToSharedFund,
   ensureDefaultHouse,
   expandHouse,
@@ -290,6 +293,40 @@ export function registerSocketHandlers(io: Server): void {
           ack?.(result);
           return;
         }
+        const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
+        if (state) io.to(session.roomCode).emit('room:state', state);
+        ack?.(result);
+      }
+    );
+
+    socket.on(
+      'house:renovate',
+      (
+        payload: { slotId: RenovationSlotId; styleId: string; price: number; label: string },
+        ack?: (res: { ok: boolean; error?: string }) => void
+      ) => {
+        const session = socketSessions.get(socket.id);
+        if (!session) return;
+        const result = applyRoomRenovation(
+          session.roomCode,
+          payload.slotId,
+          payload.styleId,
+          payload.price,
+          payload.label,
+          session.role
+        );
+        const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
+        if (state) io.to(session.roomCode).emit('room:state', state);
+        ack?.(result);
+      }
+    );
+
+    socket.on(
+      'house:claim_chest',
+      (ack?: (res: { ok: boolean; error?: string; reward?: number }) => void) => {
+        const session = socketSessions.get(socket.id);
+        if (!session) return;
+        const result = claimLivingRenovationChest(session.roomCode, session.role);
         const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
         if (state) io.to(session.roomCode).emit('room:state', state);
         ack?.(result);

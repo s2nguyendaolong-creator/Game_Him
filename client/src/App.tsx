@@ -361,6 +361,36 @@ export default function App() {
                   }
                 )
               }
+              onRenovateRoom={(slotId, styleId, price, label) =>
+                socket.emit(
+                  'house:renovate',
+                  { slotId, styleId, price, label },
+                  (res: { ok: boolean; error?: string }) => {
+                    if (!res.ok) {
+                      sound.playAlert();
+                      showToast(res.error || 'Chưa thể cải tạo mục này!');
+                    } else {
+                      sound.playPerfect(2);
+                      showToast(`🔨 Đã cải tạo "${label}"!`);
+                    }
+                  }
+                )
+              }
+              onClaimLivingChest={() =>
+                socket.emit(
+                  'house:claim_chest',
+                  (res: { ok: boolean; error?: string; reward?: number }) => {
+                    if (!res.ok) {
+                      sound.playAlert();
+                      showToast(res.error || 'Chưa đủ điều kiện mở rương!');
+                    } else {
+                      sound.playWin();
+                      triggerCoinJuice(`🎁 Rương Phòng Khách +${Math.round((res.reward || 500000) / 1000)}k!`, true);
+                      showToast('🎁 Đã mở Rương Hoàn Thành Phòng Khách (+500.000đ Quỹ chung)!');
+                    }
+                  }
+                )
+              }
             />
             <QuickChatBar
               messages={room.recentMessages}
