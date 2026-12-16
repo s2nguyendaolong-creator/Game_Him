@@ -20,7 +20,9 @@ server/data/
 # Large reference files / APK (GitHub limit 100MB)
 *.apk
 *.xapk
-BASICSBODY/
+/BASICSBODY/
+!client/public/assets/basicsbody/
+!client/public/assets/basicsbody/**
 
 # Logs & OS files
 *.log
