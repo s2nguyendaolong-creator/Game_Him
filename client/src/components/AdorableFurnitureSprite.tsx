@@ -22,14 +22,114 @@ export const AdorableFurnitureSprite: React.FC<AdorableFurnitureSpriteProps> = (
     meta?.skins.find((s) => s.id === skinId) ||
     meta?.skins[0] || { id: 'default', label: 'Base', primary: '#f5e1ce', accent: '#a9c5a0' };
 
-  const baseW = meta?.baseWidth || 90;
-  const baseH = meta?.baseHeight || 90;
+  const scaleMult = !size && skin.scaleMultiplier ? skin.scaleMultiplier : 1;
+  const baseW = Math.round((meta?.baseWidth || 90) * scaleMult);
+  const baseH = Math.round((meta?.baseHeight || 90) * scaleMult);
   const maxDim = Math.max(baseW, baseH);
   const drawW = size ? Math.round((baseW / maxDim) * size) : baseW;
   const drawH = size ? Math.round((baseH / maxDim) * size) : baseH;
 
+  // Các điểm đèn nháy & hạt sao lấp lánh kỳ ảo cho Cây Thông Noel
+  const twinkleOrbs = [
+    { left: '49%', top: '21%', color: '#fef08a', delay: '0s', dur: '1.8s', sz: 7 },
+    { left: '42%', top: '29%', color: '#fde68a', delay: '0.5s', dur: '2.2s', sz: 6 },
+    { left: '57%', top: '31%', color: '#fffbeb', delay: '1.1s', dur: '1.9s', sz: 7 },
+    { left: '36%', top: '39%', color: '#fbcfe8', delay: '0.3s', dur: '2.4s', sz: 6 },
+    { left: '52%', top: '41%', color: '#fef08a', delay: '1.4s', dur: '1.7s', sz: 8 },
+    { left: '63%', top: '44%', color: '#fde68a', delay: '0.8s', dur: '2.3s', sz: 6 },
+    { left: '32%', top: '52%', color: '#fef08a', delay: '1.7s', dur: '2.0s', sz: 7 },
+    { left: '46%', top: '54%', color: '#fffbeb', delay: '0.2s', dur: '1.8s', sz: 7 },
+    { left: '60%', top: '56%', color: '#fbcfe8', delay: '1.2s', dur: '2.5s', sz: 6 },
+    { left: '70%', top: '59%', color: '#fef08a', delay: '0.6s', dur: '2.1s', sz: 7 },
+    { left: '27%', top: '65%', color: '#fde68a', delay: '1.5s', dur: '1.9s', sz: 7 },
+    { left: '41%', top: '68%', color: '#fef08a', delay: '0.9s', dur: '2.2s', sz: 8 },
+    { left: '56%', top: '70%', color: '#fffbeb', delay: '0.1s', dur: '2.0s', sz: 7 },
+    { left: '71%', top: '72%', color: '#fde68a', delay: '1.8s', dur: '1.7s', sz: 6 },
+  ];
+
+  const magicSparkles = [
+    { left: '22%', top: '26%', delay: '0.2s' },
+    { left: '78%', top: '24%', delay: '1.1s' },
+    { left: '16%', top: '54%', delay: '1.9s' },
+    { left: '84%', top: '50%', delay: '0.7s' },
+    { left: '50%', top: '4%', delay: '1.5s' },
+  ];
+
   // Hỗ trợ ghi đè bằng ảnh PNG Skin nếu đã bổ sung file ảnh cho Skin này
   if (skin.pngUrl) {
+    if (skin.effect === 'twinkle_lights') {
+      const glowScale = size ? Math.max(0.45, size / 180) : 1;
+      return (
+        <div
+          className="relative select-none pointer-events-none"
+          style={{ width: `${drawW}px`, height: `${drawH}px` }}
+        >
+          {/* Vầng hào quang ấm lan tỏa phía sau thân cây */}
+          <div
+            className="absolute inset-[10%] rounded-full blur-xl opacity-40 animate-pulse"
+            style={{
+              background:
+                'radial-gradient(circle, rgba(254,240,138,0.75) 0%, rgba(251,191,36,0.28) 52%, transparent 78%)',
+            }}
+          />
+
+          <img
+            src={skin.pngUrl}
+            alt={meta?.name || furnitureId}
+            draggable={false}
+            className="relative z-10 w-full h-full object-contain drop-shadow-[0_4px_8px_rgba(92,69,56,0.2)]"
+          />
+
+          {/* Hào quang ngôi sao đỉnh cây */}
+          <div
+            className="absolute z-20 rounded-full animate-xmas-star-pulse"
+            style={{
+              left: '50%',
+              top: '9%',
+              width: `${Math.round(42 * glowScale)}px`,
+              height: `${Math.round(42 * glowScale)}px`,
+              background:
+                'radial-gradient(circle, rgba(255,251,235,0.95) 0%, rgba(254,240,138,0.72) 38%, rgba(251,191,36,0) 75%)',
+            }}
+          />
+
+          {/* Dãy đèn lấp lánh dọc tán thông */}
+          {twinkleOrbs.map((orb, idx) => (
+            <span
+              key={idx}
+              className="absolute z-20 rounded-full animate-xmas-twinkle"
+              style={{
+                left: orb.left,
+                top: orb.top,
+                width: `${Math.max(3, Math.round(orb.sz * glowScale))}px`,
+                height: `${Math.max(3, Math.round(orb.sz * glowScale))}px`,
+                backgroundColor: orb.color,
+                boxShadow: `0 0 ${Math.round(8 * glowScale)}px ${Math.round(3 * glowScale)}px ${orb.color}`,
+                animationDelay: orb.delay,
+                animationDuration: orb.dur,
+              }}
+            />
+          ))}
+
+          {/* Hạt sao lấp lánh bay nhẹ kỳ ảo xung quanh cây (chỉ hiện ở kích thước phòng khách) */}
+          {!size &&
+            magicSparkles.map((sp, idx) => (
+              <span
+                key={`sp-${idx}`}
+                className="absolute z-20 text-amber-200 drop-shadow-[0_0_5px_rgba(254,240,138,0.95)] animate-xmas-sparkle text-xs leading-none"
+                style={{
+                  left: sp.left,
+                  top: sp.top,
+                  animationDelay: sp.delay,
+                }}
+              >
+                ✦
+              </span>
+            ))}
+        </div>
+      );
+    }
+
     return (
       <img
         src={skin.pngUrl}

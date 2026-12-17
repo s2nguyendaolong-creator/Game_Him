@@ -120,6 +120,21 @@ export const FASHION_SHOP_ITEMS: FashionShopItem[] = [
     desc: 'Áo choàng Noel đỏ viền bông trắng & mũ Giáng Sinh',
   },
   {
+    id: 'fest_noel_reindeer',
+    name: 'Áo Len Tuần Lộc Noel Đôi',
+    emoji: '🦌',
+    collection: 'festival',
+    slot: 'themeSet',
+    price: 240000,
+    primaryColor: '#c84b4b',
+    accentColor: '#fef3c7',
+    sprites: {
+      male: '/outfits/male_noel_reindeer.png',
+      female: '/outfits/female_noel_reindeer.png',
+    },
+    desc: 'Áo len kem họa tiết tuần lộc, mũ sừng tuần lộc & bốt lông ấm áp',
+  },
+  {
     id: 'fest_beach',
     name: 'Đồ Đi Biển Mùa Hè Nắng Vàng',
     emoji: '🏖️',

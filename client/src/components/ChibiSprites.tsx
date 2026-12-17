@@ -155,6 +155,37 @@ export const HimCorgiSprite: React.FC<PetSpriteProps> = ({
   accessory = 'none',
 }) => {
   const uid = useId().replace(/:/g, '');
+  if (accessory === 'noel') {
+    return (
+      <div
+        className={`relative select-none pointer-events-none shrink-0 ${className}`}
+        style={{
+          width: `${size}px`,
+          height: `${size}px`,
+          transform: facing === 'left' ? 'scaleX(-1)' : undefined,
+        }}
+      >
+        <div
+          className="absolute left-1/2 -translate-x-1/2 bottom-[3%] rounded-full bg-amber-900/20 blur-[1.5px]"
+          style={{ width: '64%', height: '8%' }}
+        />
+        <img
+          src="/assets/pets/him_noel.png"
+          alt="Hĩm Noel"
+          draggable={false}
+          className="w-full h-full object-contain object-bottom drop-shadow-[0_2px_3px_rgba(92,69,56,0.18)]"
+        />
+        {mood === 'sleep' && (
+          <span
+            className="absolute -top-1 right-0 text-[10px] font-bold text-indigo-400 animate-pulse"
+            style={{ transform: facing === 'left' ? 'scaleX(-1)' : undefined }}
+          >
+            Zzz
+          </span>
+        )}
+      </div>
+    );
+  }
   return (
     <svg
       width={size}
@@ -349,6 +380,37 @@ export const XiPoodleSprite: React.FC<PetSpriteProps> = ({
   accessory = 'none',
 }) => {
   const uid = useId().replace(/:/g, '');
+  if (accessory === 'noel') {
+    return (
+      <div
+        className={`relative select-none pointer-events-none shrink-0 ${className}`}
+        style={{
+          width: `${size}px`,
+          height: `${size}px`,
+          transform: facing === 'left' ? 'scaleX(-1)' : undefined,
+        }}
+      >
+        <div
+          className="absolute left-1/2 -translate-x-1/2 bottom-[3%] rounded-full bg-slate-900/20 blur-[1.5px]"
+          style={{ width: '60%', height: '8%' }}
+        />
+        <img
+          src="/assets/pets/xi_noel.png"
+          alt="Xí Noel"
+          draggable={false}
+          className="w-full h-full object-contain object-bottom drop-shadow-[0_2px_3px_rgba(50,45,48,0.2)]"
+        />
+        {mood === 'sleep' && (
+          <span
+            className="absolute -top-1 right-0 text-[10px] font-bold text-indigo-400 animate-pulse"
+            style={{ transform: facing === 'left' ? 'scaleX(-1)' : undefined }}
+          >
+            Zzz
+          </span>
+        )}
+      </div>
+    );
+  }
   return (
     <svg
       width={size}

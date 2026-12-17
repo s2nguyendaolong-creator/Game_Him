@@ -69,3 +69,52 @@
 .animate-pet-drink {
   animation: petDrink 0.65s ease-in-out infinite;
 }
+
+@keyframes xmasTwinkle {
+  0%, 100% {
+    opacity: 0.25;
+    transform: scale(0.72);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.28);
+  }
+}
+
+@keyframes xmasStarPulse {
+  0%, 100% {
+    opacity: 0.5;
+    transform: translate(-50%, -50%) scale(0.88);
+  }
+  50% {
+    opacity: 0.98;
+    transform: translate(-50%, -50%) scale(1.22);
+  }
+}
+
+@keyframes xmasSparkleFloat {
+  0% {
+    opacity: 0;
+    transform: translateY(4px) scale(0.5) rotate(0deg);
+  }
+  45% {
+    opacity: 0.95;
+    transform: translateY(-4px) scale(1.15) rotate(22deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.6) rotate(45deg);
+  }
+}
+
+.animate-xmas-twinkle {
+  animation: xmasTwinkle 2.1s ease-in-out infinite;
+}
+
+.animate-xmas-star-pulse {
+  animation: xmasStarPulse 2.6s ease-in-out infinite;
+}
+
+.animate-xmas-sparkle {
+  animation: xmasSparkleFloat 3.2s ease-in-out infinite;
+}

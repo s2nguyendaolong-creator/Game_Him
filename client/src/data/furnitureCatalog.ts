@@ -7,6 +7,8 @@ export interface FurnitureSkinDef {
   primary: string;
   accent: string;
   pngUrl?: string; // Hỗ trợ gắn ảnh PNG ngoại trang cùng kích thước chuẩn Base sau này
+  scaleMultiplier?: number; // Hệ số phóng to riêng cho skin đặc biệt (VD: 2x cho Cây thông Noel khổng lồ)
+  effect?: 'twinkle_lights'; // Hiệu ứng ánh sáng kỳ ảo phủ lên sprite
 }
 
 export interface FurnitureSetDef {
@@ -74,36 +76,45 @@ export const FURNITURE_CATALOG: FurnitureItemUI[] = [
     name: 'Ghế Sofa 3 Chỗ',
     emoji: '🛋️',
     price: 280000,
-    desc: 'Sofa kê sát tường hoặc giữa phòng khách (3 Skin)',
+    desc: 'Sofa kê sát tường hoặc giữa phòng khách (4 Skin, có bản Noel)',
     setId: 'core_base',
     layer: 'floor',
     baseWidth: 168,
     baseHeight: 92,
-    skins: DEFAULT_SKINS('#a9c5a0', '#f4bfc7', '#f4bfc7', '#fff3c4', '#b87b4b', '#f5e6d3'),
+    skins: [
+      ...DEFAULT_SKINS('#a9c5a0', '#f4bfc7', '#f4bfc7', '#fff3c4', '#b87b4b', '#f5e6d3'),
+      { id: 'noel', label: '🎄 Sofa Noel', primary: '#c84b4b', accent: '#fff6e8', pngUrl: '/assets/furniture/sofa_base_noel.png' },
+    ],
   },
   {
     id: 'round_rug_base',
     name: 'Thảm Tròn Phòng Khách',
     emoji: '⭕',
     price: 140000,
-    desc: 'Thảm lớn trải dưới sàn làm điểm nhấn trung tâm',
+    desc: 'Thảm lớn trải dưới sàn làm điểm nhấn trung tâm (có bản Noel)',
     setId: 'core_base',
     layer: 'rug',
     baseWidth: 184,
     baseHeight: 88,
-    skins: DEFAULT_SKINS('#fcf5e8', '#c3d4b8', '#fde4e8', '#f497a9', '#e8e2d0', '#8ca67c'),
+    skins: [
+      ...DEFAULT_SKINS('#fcf5e8', '#c3d4b8', '#fde4e8', '#f497a9', '#e8e2d0', '#8ca67c'),
+      { id: 'noel', label: '🎄 Thảm Noel', primary: '#fcf5e8', accent: '#c84b4b', pngUrl: '/assets/furniture/round_rug_base_noel.png' },
+    ],
   },
   {
     id: 'pet_bed_base',
     name: 'Ổ Nệm & Bát Ăn Hĩm Xí',
     emoji: '🐾',
     price: 160000,
-    desc: 'Góc ngủ & ăn uống riêng cho Hĩm & Xí',
+    desc: 'Góc ngủ & ăn uống riêng cho Hĩm & Xí (có bản Noel)',
     setId: 'core_base',
     layer: 'floor',
     baseWidth: 112,
     baseHeight: 74,
-    skins: DEFAULT_SKINS('#f7e2c8', '#e2c2a2', '#fce7f3', '#f472b6', '#dbeafe', '#60a5fa'),
+    skins: [
+      ...DEFAULT_SKINS('#f7e2c8', '#e2c2a2', '#fce7f3', '#f472b6', '#dbeafe', '#60a5fa'),
+      { id: 'noel', label: '🎄 Ổ Cún Noel', primary: '#c84b4b', accent: '#fff6e8', pngUrl: '/assets/furniture/pet_bed_base_noel.png' },
+    ],
   },
   {
     id: 'wall_clock_base',
@@ -203,7 +214,29 @@ export const FURNITURE_CATALOG: FurnitureItemUI[] = [
   { id: 'pet_house_vip', name: 'Biệt Thự Gỗ 2 Tầng', emoji: '🏠', price: 420000, desc: 'Nhà gỗ cao cấp cho Hĩm & Xí ngủ trưa', setId: 'pet_paradise', layer: 'floor', baseWidth: 108, baseHeight: 106, skins: DEFAULT_SKINS('#e8a598', '#fff6e8', '#f472b6', '#fff1f2', '#60a5fa', '#eff6ff') },
   { id: 'auto_feeder', name: 'Khay Ăn Thông Minh', emoji: '🥣', price: 340000, desc: 'Giữ thức ăn thơm ngon cả ngày', setId: 'pet_paradise', layer: 'floor', baseWidth: 92, baseHeight: 76, skins: DEFAULT_SKINS('#fffaf2', '#d4eff7', '#fce7f3', '#f472b6', '#e2e8f0', '#38bdf8') },
   { id: 'music_box', name: 'Máy Đĩa Than Cổ Điển', emoji: '📻', price: 450000, desc: 'Phát giai điệu chill cho cả căn nhà', setId: 'festival', layer: 'floor', baseWidth: 96, baseHeight: 104, skins: DEFAULT_SKINS('#c68b59', '#facc15', '#f4bfc7', '#fde047', '#475569', '#f59e0b') },
-  { id: 'mini_xmas_tree', name: 'Cây Thông Noel Lấp Lánh', emoji: '🎄', price: 360000, desc: 'Đèn nháy ấm áp mùa lễ hội', setId: 'festival', layer: 'floor', baseWidth: 96, baseHeight: 118, skins: DEFAULT_SKINS('#6fb07b', '#f43f5e', '#f9a8d4', '#fde047', '#93c5fd', '#ffffff') },
+  {
+    id: 'mini_xmas_tree',
+    name: 'Cây Thông Noel Khổng Lồ Lấp Lánh',
+    emoji: '🎄',
+    price: 360000,
+    desc: 'Cây thông cỡ lớn (2x) tỏa ánh đèn Giáng Sinh kỳ ảo ấm áp',
+    setId: 'festival',
+    layer: 'floor',
+    baseWidth: 192,
+    baseHeight: 236,
+    skins: [
+      {
+        id: 'default',
+        label: '🎄 Noel Kỳ Ảo (2x)',
+        primary: '#6fb07b',
+        accent: '#f43f5e',
+        pngUrl: '/assets/furniture/mini_xmas_tree_noel.png',
+        effect: 'twinkle_lights',
+      },
+      { id: 'pastel', label: 'Pastel Hồng', primary: '#f9a8d4', accent: '#fde047', effect: 'twinkle_lights' },
+      { id: 'luxury', label: 'Gỗ Sang', primary: '#93c5fd', accent: '#ffffff', effect: 'twinkle_lights' },
+    ],
+  },
   { id: 'peach_blossom', name: 'Chậu Hoa Đào Ngày Tết', emoji: '🌺', price: 390000, desc: 'Đón lộc xuân rực rỡ cả năm', setId: 'festival', layer: 'floor', baseWidth: 96, baseHeight: 116, skins: DEFAULT_SKINS('#dc2626', '#f9a8d4', '#f59e0b', '#fde047', '#ec4899', '#fbcfe8') },
 ];
 
