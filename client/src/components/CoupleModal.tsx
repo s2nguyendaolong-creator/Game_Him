@@ -1,5 +1,18 @@
-import React, { useState } from 'react';
-import { Award, CheckCircle2, Flame, Gift, Heart, Smartphone, Sparkles, X, Zap } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Award,
+  CheckCircle2,
+  Download,
+  Flame,
+  Gift,
+  Heart,
+  ShieldCheck,
+  Smartphone,
+  Sparkles,
+  Upload,
+  X,
+  Zap,
+} from 'lucide-react';
 import type { RoomState, UpgradeId } from '../../../shared/types';
 import { FURNITURE_SETS } from '../data/furnitureCatalog';
 
@@ -82,6 +95,69 @@ export const CoupleModal: React.FC<CoupleModalProps> = ({
   onClose,
 }) => {
   const [tab, setTab] = useState<'daily' | 'upgrades' | 'level'>('daily');
+  const [backupStatus, setBackupStatus] = useState<{
+    enabled: boolean;
+    writeAllowed: boolean;
+    schemaVersion: number;
+    lastCloudSaveAt: number;
+    backupCount: number;
+  } | null>(null);
+  const [backupFeedback, setBackupFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const [importingBackup, setImportingBackup] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (tab !== 'level') return;
+    let cancelled = false;
+    fetch('/api/backup/status')
+      .then((r) => r.json())
+      .then((data) => {
+        if (cancelled || !data?.ok) return;
+        setBackupStatus({
+          enabled: Boolean(data.enabled),
+          writeAllowed: Boolean(data.writeAllowed),
+          schemaVersion: Number(data.schemaVersion || 1),
+          lastCloudSaveAt: Number(data.lastCloudSaveAt || 0),
+          backupCount: Array.isArray(data.backups) ? data.backups.length : 0,
+        });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [tab]);
+
+  const handleImportBackupFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const confirmed = window.confirm(
+      `Khôi phục dữ liệu từ "${file.name}"?\n\nHệ thống sẽ tự tạo 1 bản sao lưu dự phòng cho dữ liệu hiện tại trước khi nạp.`
+    );
+    if (!confirmed) return;
+
+    setImportingBackup(true);
+    setBackupFeedback(null);
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const res = await fetch('/api/backup/import', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(parsed),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.ok) {
+        setBackupFeedback({ ok: false, text: data?.error || 'Khôi phục thất bại.' });
+      } else {
+        setBackupFeedback({ ok: true, text: '✅ Đã khôi phục & đồng bộ toàn bộ dữ liệu thành công!' });
+      }
+    } catch {
+      setBackupFeedback({ ok: false, text: 'File không đúng định dạng JSON backup hợp lệ.' });
+    } finally {
+      setImportingBackup(false);
+    }
+  };
 
   const totalAssets =
     room.sharedFund + room.players.male.wallet + room.players.female.wallet;
@@ -445,6 +521,60 @@ export const CoupleModal: React.FC<CoupleModalProps> = ({
                     );
                   })}
                 </div>
+              </div>
+
+              {/* Bảo toàn dữ liệu & Sao lưu / Khôi phục JSON */}
+              <div className="p-2.5 rounded-2xl bg-emerald-50/90 border border-emerald-200 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-xs font-black text-emerald-900 flex items-center gap-1">
+                    <ShieldCheck className="w-4 h-4 text-emerald-600" /> Bảo Toàn Dữ Liệu
+                  </div>
+                  <span className="text-[9.5px] font-black px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                    {backupStatus
+                      ? backupStatus.enabled
+                        ? `☁️ Cloud v${backupStatus.schemaVersion} • ${backupStatus.backupCount} bản lưu`
+                        : `💾 Local v${backupStatus.schemaVersion}`
+                      : 'Đang kiểm tra...'}
+                  </span>
+                </div>
+                <p className="text-[10px] font-bold text-emerald-800 leading-relaxed">
+                  Toàn bộ tiền, đồ decor (cả vị trí & skin), tủ đồ, nông trại, cửa hàng & level được tự động giữ nguyên qua mọi bản cập nhật.
+                </p>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <a
+                    href="/api/backup/export"
+                    download
+                    className="py-1.5 px-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[10.5px] font-black flex items-center justify-center gap-1 active:scale-95 transition"
+                  >
+                    <Download className="w-3.5 h-3.5" /> Tải Backup (.json)
+                  </a>
+                  <button
+                    type="button"
+                    disabled={importingBackup}
+                    onClick={() => fileInputRef.current?.click()}
+                    className="py-1.5 px-2 rounded-xl bg-white hover:bg-emerald-100 border border-emerald-300 text-emerald-900 text-[10.5px] font-black flex items-center justify-center gap-1 active:scale-95 transition disabled:opacity-50"
+                  >
+                    <Upload className="w-3.5 h-3.5" /> {importingBackup ? 'Đang nạp...' : 'Khôi phục (.json)'}
+                  </button>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="application/json,.json"
+                    onChange={handleImportBackupFile}
+                    className="hidden"
+                  />
+                </div>
+                {backupFeedback && (
+                  <div
+                    className={`text-[10px] font-black px-2 py-1 rounded-xl ${
+                      backupFeedback.ok
+                        ? 'bg-emerald-100 text-emerald-900'
+                        : 'bg-rose-100 text-rose-800'
+                    }`}
+                  >
+                    {backupFeedback.text}
+                  </div>
+                )}
               </div>
 
               <div className="p-2.5 rounded-2xl bg-sky-50 border border-sky-200 flex items-start gap-2">

@@ -14,10 +14,44 @@ if (!fs.existsSync(dataDir)) {
 const dbPath = path.join(dataDir, 'nhacuahimxi.db');
 export const db = new DatabaseSync(dbPath);
 
+/**
+ * Phiên bản schema hiện tại của CSDL Nhà của Hĩm Xí.
+ * QUY TẮC BẢO TOÀN DỮ LIỆU:
+ * - Mỗi khi thêm bảng/cột mới, tăng CURRENT_SCHEMA_VERSION lên +1.
+ * - Chỉ dùng lệnh ADDITIVE (CREATE TABLE IF NOT EXISTS, ALTER TABLE ADD COLUMN ... DEFAULT ...).
+ * - TUYỆT ĐỐI KHÔNG dùng DROP TABLE / TRUNCATE / DELETE dữ liệu người chơi.
+ */
+export const CURRENT_SCHEMA_VERSION = 2;
+
+export function getLocalSchemaVersion(): number {
+  try {
+    const row = db
+      .prepare(`SELECT value FROM schema_meta WHERE key = 'schema_version'`)
+      .get() as { value: string } | undefined;
+    return row ? Number(row.value) || 1 : 1;
+  } catch {
+    return 1;
+  }
+}
+
+export function setLocalSchemaVersion(version: number): void {
+  db.prepare(
+    `INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('schema_version', ?)`
+  ).run(String(version));
+  db.prepare(
+    `INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('last_migrated_at', ?)`
+  ).run(String(Date.now()));
+}
+
 export function initDatabase(): void {
   db.exec(`
     PRAGMA journal_mode = WAL;
     PRAGMA foreign_keys = ON;
+
+    CREATE TABLE IF NOT EXISTS schema_meta (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    );
 
     CREATE TABLE IF NOT EXISTS rooms (
       code TEXT PRIMARY KEY,
@@ -235,5 +269,13 @@ export function initDatabase(): void {
     } catch {
       // Column đã tồn tại
     }
+  }
+
+  // Ghi nhận phiên bản schema hiện tại (không bao giờ hạ cấp version)
+  const prevVersion = getLocalSchemaVersion();
+  if (prevVersion < CURRENT_SCHEMA_VERSION) {
+    setLocalSchemaVersion(CURRENT_SCHEMA_VERSION);
+  } else if (prevVersion === 1 && !db.prepare(`SELECT 1 FROM schema_meta WHERE key = 'schema_version'`).get()) {
+    setLocalSchemaVersion(CURRENT_SCHEMA_VERSION);
   }
 }

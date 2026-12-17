@@ -8,11 +8,18 @@ import express from 'express';
 import { Server } from 'socket.io';
 import type { CreateRoomPayload } from '../../shared/types.js';
 import {
+  createNamedCloudBackup,
   DEFAULT_HOUSE_CODE,
+  exportRoomSnapshot,
+  flushCloudSaveNow,
+  getCloudSaveStatus,
   getLastCloudSaveAt,
+  importRoomSnapshot,
   isCloudSaveEnabled,
+  listCloudBackups,
   loadCloudSave,
   saveCloudNow,
+  validateRoomSnapshot,
 } from './cloudSaveService.js';
 import { initDatabase } from './db.js';
 import { createRoom, ensureDefaultHouse, getRoomState } from './roomService.js';
@@ -23,20 +30,105 @@ const __dirname = path.dirname(__filename);
 
 async function bootstrap() {
   initDatabase();
-  await loadCloudSave(DEFAULT_HOUSE_CODE);
+  const loadResult = await loadCloudSave(DEFAULT_HOUSE_CODE);
   ensureDefaultHouse();
 
   const app = express();
   app.use(cors());
-  app.use(express.json());
+  app.use(express.json({ limit: '5mb' }));
+
+  const server = http.createServer(app);
+  const io = new Server(server, {
+    cors: {
+      origin: '*',
+      methods: ['GET', 'POST'],
+    },
+  });
+
+  // Nếu lần đầu tải từ Supabase bị lỗi mạng, thử khôi phục ngầm mỗi 30 giây (không bao giờ ghi đè phòng trống)
+  if (loadResult.status === 'error') {
+    const recoveryInterval = setInterval(async () => {
+      const retry = await loadCloudSave(DEFAULT_HOUSE_CODE);
+      if (retry.status === 'loaded' || retry.status === 'empty') {
+        clearInterval(recoveryInterval);
+        const recovered = getRoomState(DEFAULT_HOUSE_CODE, getOnlineRoles(DEFAULT_HOUSE_CODE));
+        if (recovered) {
+          io.to(DEFAULT_HOUSE_CODE).emit('room:state', recovered);
+        }
+      }
+    }, 30_000);
+  }
 
   app.get('/api/health', (_req, res) => {
+    const cloudStatus = getCloudSaveStatus();
     res.json({
       ok: true,
       name: 'Nhà của Hĩm Xí Server',
-      cloudSync: isCloudSaveEnabled(),
-      lastCloudSaveAt: getLastCloudSaveAt(),
+      cloudSync: cloudStatus.enabled,
+      cloudWriteAllowed: cloudStatus.writeAllowed,
+      schemaVersion: cloudStatus.schemaVersion,
+      lastCloudSaveAt: cloudStatus.lastCloudSaveAt,
       serverTime: Date.now(),
+    });
+  });
+
+  // API Trạng thái bảo toàn dữ liệu & danh sách bản sao lưu tự động trên Cloud
+  app.get('/api/backup/status', async (_req, res) => {
+    const status = getCloudSaveStatus();
+    const backups = await listCloudBackups(DEFAULT_HOUSE_CODE);
+    res.json({ ok: true, ...status, backups });
+  });
+
+  // API Xuất toàn bộ dữ liệu nhà HIMXI1 thành file .json để cất giữ dự phòng
+  app.get('/api/backup/export', (_req, res) => {
+    ensureDefaultHouse();
+    const snapshot = exportRoomSnapshot(DEFAULT_HOUSE_CODE);
+    if (!snapshot) {
+      res.status(404).json({ ok: false, error: 'Không tìm thấy dữ liệu nhà để sao lưu.' });
+      return;
+    }
+    const dateStr = new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="nha-cua-him-xi-backup-${dateStr}.json"`
+    );
+    res.send(JSON.stringify(snapshot, null, 2));
+  });
+
+  // API Khôi phục dữ liệu từ file .json (tự động tạo bản sao lưu an toàn trước khi nạp)
+  app.post('/api/backup/import', async (req, res) => {
+    const validated = validateRoomSnapshot(req.body);
+    if (!validated.ok) {
+      res.status(400).json({ ok: false, error: validated.error });
+      return;
+    }
+
+    // Lưu 1 bản sao lưu an toàn trước khi ghi đè để luôn có đường lùi
+    const currentSnapshot = exportRoomSnapshot(DEFAULT_HOUSE_CODE);
+    if (currentSnapshot) {
+      await createNamedCloudBackup(currentSnapshot, `pre_restore_${Date.now()}`);
+    }
+
+    const ok = importRoomSnapshot({
+      ...validated.snapshot,
+      roomCode: DEFAULT_HOUSE_CODE,
+    });
+    if (!ok) {
+      res.status(500).json({ ok: false, error: 'Không thể nạp file backup vào cơ sở dữ liệu.' });
+      return;
+    }
+
+    await saveCloudNow(DEFAULT_HOUSE_CODE, true);
+    const updatedState = getRoomState(DEFAULT_HOUSE_CODE, getOnlineRoles(DEFAULT_HOUSE_CODE));
+    if (updatedState) {
+      io.to(DEFAULT_HOUSE_CODE).emit('room:state', updatedState);
+    }
+
+    res.json({
+      ok: true,
+      message: 'Đã khôi phục toàn bộ dữ liệu thành công và đồng bộ lên Cloud!',
+      savedAt: validated.snapshot.savedAt,
     });
   });
 
@@ -114,19 +206,16 @@ async function bootstrap() {
     console.log(`🌐 Đã kích hoạt phục vụ Web Game Production từ: ${clientDistDir}`);
   }
 
-  const server = http.createServer(app);
-  const io = new Server(server, {
-    cors: {
-      origin: '*',
-      methods: ['GET', 'POST'],
-    },
-  });
-
   registerSocketHandlers(io);
 
-  // Lưu ngay lập tức lên Cloud DB trước khi server Render tắt / restart
+  // Lưu ngay lập tức & CHỜ hoàn tất lên Cloud DB trước khi server Render tắt / restart
+  let shuttingDown = false;
   const flushAndExit = async () => {
-    await saveCloudNow(DEFAULT_HOUSE_CODE);
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log('🛑 Server đang tắt — ép đồng bộ dữ liệu mới nhất lên Cloud Save...');
+    await flushCloudSaveNow(DEFAULT_HOUSE_CODE);
+    console.log('✅ Đã đồng bộ xong dữ liệu trước khi tắt server.');
     process.exit(0);
   };
   process.on('SIGTERM', () => void flushAndExit());
