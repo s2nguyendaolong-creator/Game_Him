@@ -111,7 +111,11 @@ export const PetCarePanel: React.FC<PetCarePanelProps> = ({
                   : 'bg-[#f4e7d7] border-[#e6d5c1] opacity-80'
               }`}
             >
-              {id === 'him' ? <HimCorgiSprite size={46} /> : <XiPoodleSprite size={44} />}
+              {id === 'him' ? (
+                <HimCorgiSprite size={46} accessory={p.accessory || petAcc.him} />
+              ) : (
+                <XiPoodleSprite size={44} accessory={p.accessory || petAcc.xi} />
+              )}
               <div className="text-left min-w-0">
                 <div className="text-sm font-black text-[#5c4538]">{p.name}</div>
                 <div className="text-[10px] font-extrabold text-[#8c705f] truncate">

@@ -591,7 +591,7 @@ export function updatePetAccessory(
   petId: PetId,
   accessory: PetAccessoryId
 ): boolean {
-  const valid: PetAccessoryId[] = ['none', 'bell', 'scarf', 'bow', 'crown'];
+  const valid: PetAccessoryId[] = ['none', 'bell', 'scarf', 'bow', 'crown', 'noel'];
   if (!valid.includes(accessory)) return false;
   db.prepare('UPDATE pets SET accessory = ? WHERE room_code = ? AND pet_id = ?').run(
     accessory,
