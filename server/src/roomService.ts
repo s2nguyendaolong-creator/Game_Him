@@ -175,13 +175,7 @@ export function createRoom(
   insertPet.run(code, 'him', 'Hĩm', 'corgi', 38, 76, 'right', now);
   insertPet.run(code, 'xi', 'Xí', 'black_teacup_poodle', 62, 78, 'left', now);
 
-  const insertFurniture = db.prepare(
-    `INSERT INTO furniture_placements (id, room_code, furniture_id, x, y) VALUES (?, ?, ?, ?, ?)`
-  );
-  insertFurniture.run(crypto.randomUUID(), code, 'starter_sofa', 50, 26);
-  insertFurniture.run(crypto.randomUUID(), code, 'pet_bed_double', 20, 74);
-  insertFurniture.run(crypto.randomUUID(), code, 'potted_monstera', 84, 30);
-
+  // Level 0 khởi đầu là căn nhà trống hoàn toàn — người chơi tự tích lũy mua & bài trí từng món nội thất!
   addChatMessage(
     code,
     'system',
@@ -456,6 +450,18 @@ export function expandHouse(
 }
 
 export const FURNITURE_PRICES: Record<string, { name: string; price: number }> = {
+  // 10 Base nội thất bóc tách từ nền gốc (để bắt đầu từ sàn nhà trống Level 0 & phát triển Skin!)
+  sofa_base: { name: 'Ghế Sofa 3 Chỗ (Base)', price: 280000 },
+  round_rug_base: { name: 'Thảm Tròn Phòng Khách (Base)', price: 140000 },
+  pet_bed_base: { name: 'Ổ Nệm & Bát Ăn Hĩm Xí (Base)', price: 160000 },
+  wall_clock_base: { name: 'Đồng Hồ Treo Tường (Base)', price: 90000 },
+  wall_art_base: { name: 'Bộ Tranh Pastel Treo Tường (Base)', price: 110000 },
+  wall_shelf_base: { name: 'Kệ Sách Treo Tường (Base)', price: 130000 },
+  fridge_base: { name: 'Tủ Lạnh Pastel (Base)', price: 320000 },
+  kitchen_counter_base: { name: 'Kệ Bếp Gỗ & Ấm Đun (Base)', price: 350000 },
+  dining_table_base: { name: 'Bàn Ăn 2 Người (Base)', price: 240000 },
+  pet_spa_base: { name: 'Bồn Tắm Pet Spa Bong Bóng (Base)', price: 290000 },
+  // 14 Base nội thất trang trí theo Bộ Set
   plush_rug: { name: 'Thảm Mây Tròn Pastel', price: 180000 },
   cat_tree: { name: 'Cầu Trượt Mini Hĩm Xí', price: 260000 },
   bookshelf: { name: 'Kệ Sách Gỗ Ấm', price: 320000 },
@@ -502,14 +508,14 @@ export function buyAndPlaceFurniture(
     return { ok: false, error: `Quỹ chung cần ${def.price.toLocaleString('vi-VN')}đ để mua ${def.name}!` };
   }
 
-  const clampedX = Math.max(8, Math.min(92, x));
-  const clampedY = Math.max(52, Math.min(86, y));
+  const clampedX = Math.max(5, Math.min(95, x));
+  const clampedY = Math.max(12, Math.min(92, y));
   const placementId = crypto.randomUUID();
 
   db.prepare('UPDATE rooms SET shared_fund = shared_fund - ? WHERE code = ?').run(def.price, roomCode);
   db.prepare(
-    'INSERT INTO furniture_placements (id, room_code, furniture_id, x, y) VALUES (?, ?, ?, ?, ?)'
-  ).run(placementId, roomCode, furnitureId, clampedX, clampedY);
+    'INSERT INTO furniture_placements (id, room_code, furniture_id, x, y, skin_id) VALUES (?, ?, ?, ?, ?, ?)'
+  ).run(placementId, roomCode, furnitureId, clampedX, clampedY, 'default');
 
   const player = db
     .prepare('SELECT display_name FROM players WHERE room_code = ? AND role = ?')
@@ -532,11 +538,25 @@ export function moveFurniturePlacement(
   x: number,
   y: number
 ): boolean {
-  const clampedX = Math.max(8, Math.min(92, x));
-  const clampedY = Math.max(52, Math.min(86, y));
+  const clampedX = Math.max(5, Math.min(95, x));
+  const clampedY = Math.max(12, Math.min(92, y));
   db.prepare('UPDATE furniture_placements SET x = ?, y = ? WHERE id = ? AND room_code = ?').run(
     clampedX,
     clampedY,
+    placementId,
+    roomCode
+  );
+  return true;
+}
+
+export function setFurnitureSkin(
+  roomCode: string,
+  placementId: string,
+  skinId: string
+): boolean {
+  const cleanSkin = skinId.trim().slice(0, 32) || 'default';
+  db.prepare('UPDATE furniture_placements SET skin_id = ? WHERE id = ? AND room_code = ?').run(
+    cleanSkin,
     placementId,
     roomCode
   );
@@ -1024,6 +1044,7 @@ export function getRoomState(
     furniture: furnitureRows.map((f) => ({
       id: String(f.id),
       furnitureId: String(f.furniture_id),
+      skinId: String(f.skin_id || 'default'),
       x: Number(f.x),
       y: Number(f.y),
       scale: Number(f.scale || 1),

@@ -345,6 +345,10 @@ export default function App() {
               onTransformFurniture={(placementId, scale, flipX) => {
                 socket.emit('furniture:transform', { placementId, scale, flipX });
               }}
+              onChangeFurnitureSkin={(placementId, skinId) => {
+                socket.emit('furniture:skin', { placementId, skinId });
+                showToast('🎨 Đã đổi ngoại trang (Skin) cho món đồ!');
+              }}
               onRemoveFurniture={(placementId) => {
                 sound.playPop();
                 socket.emit('furniture:remove', { placementId });

@@ -88,6 +88,7 @@ export interface BusinessState {
 export interface FurniturePlacement {
   id: string;
   furnitureId: string;
+  skinId?: string; // Ngoại trang của món đồ (mặc định 'default')
   x: number;
   y: number;
   scale?: number; // 0.8 | 1 | 1.25

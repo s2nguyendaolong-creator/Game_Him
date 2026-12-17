@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Camera, Check, ChevronLeft, ChevronRight, Droplets, Expand, FlipHorizontal2, Gift, Hammer, Lock, ShieldCheck, Shirt, Sparkles, Trash2, Utensils, X } from 'lucide-react';
 import type { CharacterRole, HeartBurstEvent, PetActionAnimationEvent, PetId, RenovationSlotId, RoomState } from '../../../shared/types';
-import { FURNITURE_CATALOG } from '../data/furnitureCatalog';
+import { FURNITURE_CATALOG, type FurnitureLayer } from '../data/furnitureCatalog';
 import { HOUSE_EXPANSION_PLANS } from '../data/houseExpansions';
 import { LIVING_RENOVATION_SLOTS } from '../data/renovationCatalog';
 import { AdorableFurnitureSprite } from './AdorableFurnitureSprite';
@@ -35,6 +35,7 @@ interface HomeSceneProps {
   onBuyFurniture: (furnitureId: string, x: number, y: number) => void;
   onMoveFurniture: (placementId: string, x: number, y: number) => void;
   onTransformFurniture: (placementId: string, scale?: number, flipX?: boolean) => void;
+  onChangeFurnitureSkin: (placementId: string, skinId: string) => void;
   onRemoveFurniture: (placementId: string) => void;
   onRenovateRoom: (slotId: RenovationSlotId, styleId: string, price: number, label: string) => void;
   onClaimLivingChest: () => void;
@@ -60,6 +61,7 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
   onBuyFurniture,
   onMoveFurniture,
   onTransformFurniture,
+  onChangeFurnitureSkin,
   onRemoveFurniture,
   onRenovateRoom,
   onClaimLivingChest,
@@ -81,6 +83,7 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
   const [tapRipple, setTapRipple] = useState<{ id: number; x: number; y: number } | null>(null);
   const [expandModalOpen, setExpandModalOpen] = useState(false);
   const [modalTab, setModalTab] = useState<'expand' | 'decor'>('expand');
+  const [decorFilter, setDecorFilter] = useState<'all' | FurnitureLayer>('all');
   const [movingFurnitureId, setMovingFurnitureId] = useState<string | null>(null);
   const [renovateOpen, setRenovateOpen] = useState(false);
   const [activeSlotId, setActiveSlotId] = useState<RenovationSlotId>('sofa');
@@ -119,12 +122,20 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
     el.scrollLeft = Math.max(0, (WORLD_WIDTH - el.clientWidth) / 2);
   }, []);
 
-  // Giới hạn vùng đi lại theo cấp độ mở rộng của ngôi nhà
+  // Giới hạn vùng đi lại của nhân vật theo cấp độ mở rộng của ngôi nhà
   const minWalkX = room.houseLevel >= 3 ? 6 : 29;
   const maxWalkX = room.houseLevel >= 2 ? 94 : 71;
 
   const clampX = (x: number) => Math.max(minWalkX, Math.min(maxWalkX, x));
   const clampY = (y: number) => Math.max(50, Math.min(89, y));
+
+  // Vùng đặt tự do toàn khung hình theo từng lớp nội thất (Tường / Kê sát tường & Sàn / Thảm)
+  const clampFurnX = (x: number) => Math.max(minWalkX - 2, Math.min(maxWalkX + 2, x));
+  const clampFurnY = (y: number, layer: FurnitureLayer) => {
+    if (layer === 'wall') return Math.max(12, Math.min(48, y));
+    if (layer === 'rug') return Math.max(44, Math.min(92, y));
+    return Math.max(36, Math.min(92, y)); // Đồ sàn kê sát chân tường (36%) đến mép đáy (92%)!
+  };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     const el = scrollRef.current;
@@ -166,13 +177,17 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
       return;
     }
 
-    const x = clampX(rawX);
-    const y = clampY(rawY);
     if (movingFurnitureId) {
-      onMoveFurniture(movingFurnitureId, x, y);
+      const targetPl = room.furniture.find((f) => f.id === movingFurnitureId);
+      const targetMeta = FURNITURE_CATALOG.find((m) => m.id === targetPl?.furnitureId);
+      const fx = clampFurnX(rawX);
+      const fy = clampFurnY(rawY, targetMeta?.layer || 'floor');
+      onMoveFurniture(movingFurnitureId, fx, fy);
       setMovingFurnitureId(null);
       return;
     }
+    const x = clampX(rawX);
+    const y = clampY(rawY);
     setTapRipple({ id: Date.now(), x, y });
     onMove(x, y);
   };
@@ -414,14 +429,27 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
             ))}
           </div>
 
-          {/* Các món nội thất người chơi đã mua & kéo thả đặt tự do chính xác từng vị trí */}
+          {/* Các món nội thất Base + Skin kéo thả tự do toàn khung hình (Tường / Sát tường / Toàn sàn / Thảm) */}
           {room.furniture.map((placement) => {
             const meta = FURNITURE_CATALOG.find((f) => f.id === placement.furnitureId);
             if (!meta) return null;
             const isDragging = draggingFurn?.id === placement.id;
             const isMoving = movingFurnitureId === placement.id;
-            const drawX = isDragging ? draggingFurn.x : clampX(placement.x);
-            const drawY = isDragging ? draggingFurn.y : clampY(placement.y);
+            const drawX = isDragging ? draggingFurn.x : clampFurnX(placement.x);
+            const drawY = isDragging ? draggingFurn.y : clampFurnY(placement.y, meta.layer);
+            const layerZ =
+              isDragging
+                ? 95
+                : meta.layer === 'rug'
+                  ? 4
+                  : meta.layer === 'wall'
+                    ? 8
+                    : Math.round(drawY) - 1;
+            const anchorClass =
+              meta.layer === 'floor'
+                ? '-translate-x-1/2 -translate-y-[82%]'
+                : '-translate-x-1/2 -translate-y-1/2';
+
             return (
               <div
                 key={placement.id}
@@ -434,8 +462,8 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
                     startClientX: e.clientX,
                     startClientY: e.clientY,
                     moved: false,
-                    x: clampX(placement.x),
-                    y: clampY(placement.y),
+                    x: clampFurnX(placement.x),
+                    y: clampFurnY(placement.y, meta.layer),
                   };
                 }}
                 onPointerMove={(e) => {
@@ -446,8 +474,8 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
                   if (dist > 5) d.moved = true;
                   if (!d.moved) return;
                   const rect = worldRef.current.getBoundingClientRect();
-                  const nx = clampX(((e.clientX - rect.left) / rect.width) * 100);
-                  const ny = clampY(((e.clientY - rect.top) / rect.height) * 100);
+                  const nx = clampFurnX(((e.clientX - rect.left) / rect.width) * 100);
+                  const ny = clampFurnY(((e.clientY - rect.top) / rect.height) * 100, meta.layer);
                   d.x = nx;
                   d.y = ny;
                   setDraggingFurn({ id: placement.id, x: nx, y: ny });
@@ -473,24 +501,44 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
                 style={{
                   left: `${drawX}%`,
                   top: `${drawY}%`,
-                  zIndex: isDragging ? 90 : Math.round(drawY) - 1,
+                  zIndex: layerZ,
                 }}
-                className={`absolute -translate-x-1/2 -translate-y-1/2 touch-none flex flex-col items-center ${
+                className={`absolute ${anchorClass} touch-none flex flex-col items-center ${
                   isDragging
-                    ? 'cursor-grabbing scale-110 drop-shadow-xl'
+                    ? 'cursor-grabbing scale-105 drop-shadow-xl'
                     : isMoving
-                      ? 'cursor-grab scale-105 drop-shadow-lg transition'
-                      : 'cursor-grab hover:scale-105 transition'
+                      ? 'cursor-grab drop-shadow-lg transition'
+                      : 'cursor-grab hover:scale-[1.03] transition'
                 }`}
-                title={`${meta.name} (Giữ kéo để di chuyển chính xác, hoặc chạm để chỉnh)`}
+                title={`${meta.name} (Giữ kéo để đặt chính xác, hoặc chạm để đổi Skin / lật / cỡ)`}
               >
                 {isDragging && (
                   <div className="mb-1 px-2 py-0.5 rounded-full bg-amber-500 text-white text-[9px] font-black shadow-md whitespace-nowrap">
-                    📍 Thả tay để đặt
+                    📍 {meta.layer === 'wall' ? 'Vùng tường' : 'Thả tay để đặt'}
                   </div>
                 )}
                 {isMoving && !photoMode && (
-                  <div className="mb-0.5 flex items-center gap-1 bg-stone-900/92 text-white px-2 py-1 rounded-full text-[9px] font-black whitespace-nowrap shadow-md">
+                  <div className="mb-1 flex items-center gap-1 bg-stone-900/92 text-white px-2 py-1 rounded-full text-[9px] font-black whitespace-nowrap shadow-md">
+                    {/* Nút đổi 3 Skin ngoại trang trực tiếp trên từng Base */}
+                    {meta.skins.map((sk) => (
+                      <button
+                        key={sk.id}
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          sound.playPop();
+                          onChangeFurnitureSkin(placement.id, sk.id);
+                        }}
+                        title={`Skin: ${sk.label}`}
+                        style={{ backgroundColor: sk.primary }}
+                        className={`w-3.5 h-3.5 rounded-full border ${
+                          (placement.skinId || 'default') === sk.id
+                            ? 'border-amber-300 ring-2 ring-amber-400 scale-110'
+                            : 'border-white/70'
+                        }`}
+                      />
+                    ))}
+                    <span className="text-white/30">|</span>
                     <button
                       type="button"
                       onClick={(e) => {
@@ -557,7 +605,10 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
                     transform: `${placement.flipX ? 'scaleX(-1)' : ''} scale(${placement.scale || 1})`,
                   }}
                 >
-                  <AdorableFurnitureSprite furnitureId={placement.furnitureId} size={90} />
+                  <AdorableFurnitureSprite
+                    furnitureId={placement.furnitureId}
+                    skinId={placement.skinId}
+                  />
                 </div>
               </div>
             );
@@ -1203,9 +1254,32 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
             {modalTab === 'decor' ? (
               <div className="p-3.5 space-y-2 overflow-y-auto">
                 <div className="text-[11px] font-bold text-[#856b5c]">
-                  Mua xong món đồ sẽ xuất hiện ngay trên sàn — chạm vào món đồ trên sàn để di chuyển tự do!
+                  Mua xong giữ kéo đặt tự do khắp tường & sàn — chạm món đồ để đổi 3 Skin ngoại trang!
                 </div>
-                {FURNITURE_CATALOG.map((item) => {
+                <div className="flex gap-1 overflow-x-auto pb-0.5">
+                  {(
+                    [
+                      { id: 'all', label: `Tất cả (${FURNITURE_CATALOG.length})` },
+                      { id: 'floor', label: '🛋️ Đặt Sàn & Bếp' },
+                      { id: 'wall', label: '🖼️ Treo Tường' },
+                      { id: 'rug', label: '🧶 Thảm Sàn' },
+                    ] as const
+                  ).map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setDecorFilter(f.id)}
+                      className={`px-2.5 py-1 rounded-xl text-[10px] font-black shrink-0 transition ${
+                        decorFilter === f.id
+                          ? 'bg-[#6b5244] text-white'
+                          : 'bg-[#f4e7d7] text-[#6b5244]'
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+                {FURNITURE_CATALOG.filter((i) => decorFilter === 'all' || i.layer === decorFilter).map((item) => {
                   const canAfford = room.sharedFund >= item.price;
                   return (
                     <div
@@ -1214,10 +1288,15 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <div className="w-12 h-12 rounded-xl bg-[#fffaf2] border border-[#ead9c6] flex items-center justify-center shrink-0">
-                          <AdorableFurnitureSprite furnitureId={item.id} size={46} />
+                          <AdorableFurnitureSprite furnitureId={item.id} size={44} />
                         </div>
                         <div className="min-w-0">
-                          <div className="text-xs font-black text-[#5c4538] truncate">{item.name}</div>
+                          <div className="text-xs font-black text-[#5c4538] truncate flex items-center gap-1">
+                            <span>{item.name}</span>
+                            <span className="px-1.5 py-0.2 rounded-full bg-amber-100 text-amber-800 text-[9px]">
+                              {item.layer === 'wall' ? 'Tường' : item.layer === 'rug' ? 'Thảm' : 'Sàn'}
+                            </span>
+                          </div>
                           <div className="text-[10px] font-semibold text-[#8a6f5e] truncate">
                             {item.desc}
                           </div>
@@ -1227,8 +1306,13 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
                         type="button"
                         disabled={!canAfford}
                         onClick={() => {
-                          const rx = Math.round(minWalkX + 10 + Math.random() * Math.max(10, maxWalkX - minWalkX - 20));
-                          const ry = Math.round(58 + Math.random() * 24);
+                          const rx = Math.round(minWalkX + 12 + Math.random() * Math.max(10, maxWalkX - minWalkX - 24));
+                          const ry =
+                            item.layer === 'wall'
+                              ? 26
+                              : item.layer === 'rug'
+                                ? 70
+                                : 52;
                           onBuyFurniture(item.id, rx, ry);
                           setExpandModalOpen(false);
                         }}

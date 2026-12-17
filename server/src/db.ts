@@ -220,6 +220,7 @@ export function initDatabase(): void {
     `ALTER TABLE pets ADD COLUMN accessory TEXT NOT NULL DEFAULT ''`,
     `ALTER TABLE furniture_placements ADD COLUMN scale REAL NOT NULL DEFAULT 1`,
     `ALTER TABLE furniture_placements ADD COLUMN flip_x INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE furniture_placements ADD COLUMN skin_id TEXT NOT NULL DEFAULT 'default'`,
     `ALTER TABLE shop_inventory ADD COLUMN freshness REAL NOT NULL DEFAULT 100`,
     `ALTER TABLE shop_inventory ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0`,
     `ALTER TABLE pets ADD COLUMN social_bond REAL NOT NULL DEFAULT 100`,
