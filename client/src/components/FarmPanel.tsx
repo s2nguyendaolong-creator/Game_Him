@@ -14,6 +14,7 @@ interface FarmPanelProps {
   onFeedAnimal: (animalType: 'chicken' | 'cow' | 'sheep') => void;
   onCollectAnimal: (animalType: 'chicken' | 'cow' | 'sheep') => void;
   onCraft: (recipeId: string) => void;
+  onFulfillTruckOrder: () => void;
   onSellProduce: (produceId: string, quantity: number) => void;
   onRefreshRates: () => void;
 }
@@ -35,6 +36,7 @@ export const FarmPanel: React.FC<FarmPanelProps> = ({
   onFeedAnimal,
   onCollectAnimal,
   onCraft,
+  onFulfillTruckOrder,
   onSellProduce,
   onRefreshRates,
 }) => {
@@ -387,8 +389,59 @@ export const FarmPanel: React.FC<FarmPanelProps> = ({
         </div>
       )}
 
-      {/* ===== TAB 3: CHỢ NÔNG SẢN THEO TỈ GIÁ BIẾN ĐỘNG ===== */}
+      {/* ===== TAB 3: CHỢ NÔNG SẢN THEO TỈ GIÁ BIẾN ĐỘNG & ĐƠN GIAO SỈ ===== */}
       {subTab === 'market' && (
+        <div className="space-y-2.5">
+          {room.farmTruckOrder && (() => {
+            const order = room.farmTruckOrder;
+            const canDeliver = order.requirements.every((req) => {
+              const have = room.farmBarn.find((b) => b.produceId === req.produceId)?.quantity || 0;
+              return have >= req.qty;
+            });
+            return (
+              <div className="bg-gradient-to-r from-amber-50 to-orange-50 rounded-3xl p-3 border-2 border-amber-300 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-xs font-black text-amber-950">{order.title}</div>
+                  <span className="px-2 py-0.5 rounded-full bg-amber-200 text-amber-950 text-[10px] font-black shrink-0">
+                    +{(order.rewardCash / 1000).toFixed(0)}k • +{order.rewardXp} EXP
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex flex-wrap gap-1.5">
+                    {order.requirements.map((req) => {
+                      const meta = PRODUCE_UI_MAP[req.produceId];
+                      const have =
+                        room.farmBarn.find((b) => b.produceId === req.produceId)?.quantity || 0;
+                      const ok = have >= req.qty;
+                      return (
+                        <span
+                          key={req.produceId}
+                          className={`px-2 py-0.5 rounded-lg text-[10px] font-black ${
+                            ok ? 'bg-emerald-100 text-emerald-800' : 'bg-white text-rose-700 border border-rose-200'
+                          }`}
+                        >
+                          {meta?.emoji} {have}/{req.qty} {meta?.name}
+                        </span>
+                      );
+                    })}
+                  </div>
+                  <button
+                    type="button"
+                    disabled={!canDeliver}
+                    onClick={onFulfillTruckOrder}
+                    className={`px-3 py-1.5 rounded-xl text-[11px] font-black transition active:scale-95 ${
+                      canDeliver
+                        ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'
+                        : 'bg-stone-200 text-stone-400 cursor-not-allowed'
+                    }`}
+                  >
+                    🚚 Giao Sỉ Ngay
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
+
         <div className="bg-[#fffaf2] rounded-3xl p-3 border-2 border-[#d9e5cc] space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <div>
@@ -453,6 +506,33 @@ export const FarmPanel: React.FC<FarmPanelProps> = ({
                           </span>
                         )}
                       </div>
+                      {/* Biểu đồ mini lịch sử 5 phiên giá */}
+                      {room.farmRateHistory?.[id] && room.farmRateHistory[id].length > 1 && (() => {
+                        const series = room.farmRateHistory[id];
+                        const minP = Math.min(...series);
+                        const maxP = Math.max(...series);
+                        const span = Math.max(1, maxP - minP);
+                        return (
+                          <div className="flex items-end gap-0.5 h-3 mt-1" title="Biến động 5 phiên gần nhất">
+                            {series.map((p, idx) => {
+                              const pct = 28 + Math.round(((p - minP) / span) * 72);
+                              return (
+                                <span
+                                  key={idx}
+                                  style={{ height: `${pct}%` }}
+                                  className={`w-2 rounded-xs ${
+                                    idx === series.length - 1
+                                      ? rate.ratePct >= 0
+                                        ? 'bg-emerald-500'
+                                        : 'bg-rose-500'
+                                      : 'bg-amber-300/80'
+                                  }`}
+                                />
+                              );
+                            })}
+                          </div>
+                        );
+                      })()}
                     </div>
                   </div>
 
@@ -480,6 +560,7 @@ export const FarmPanel: React.FC<FarmPanelProps> = ({
               );
             })}
           </div>
+        </div>
         </div>
       )}
     </div>

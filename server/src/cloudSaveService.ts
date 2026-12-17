@@ -15,6 +15,8 @@ const CHILD_TABLES = [
   'farm_plots',
   'farm_animals',
   'farm_barn',
+  'daily_quests',
+  'room_upgrades',
 ] as const;
 
 interface RoomSnapshot {

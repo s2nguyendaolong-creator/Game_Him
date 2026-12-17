@@ -537,6 +537,21 @@ export default function App() {
                 }
               )
             }
+            onFulfillTruckOrder={() =>
+              socket.emit(
+                'farm:truck_fulfill',
+                (res: { ok: boolean; error?: string; rewardCash?: number; rewardXp?: number }) => {
+                  if (!res.ok) {
+                    sound.playAlert();
+                    showToast(res.error || 'Chưa đủ hàng giao sỉ!');
+                  } else {
+                    sound.playWin();
+                    triggerCoinJuice(`🚚 +${Math.round((res.rewardCash || 0) / 1000)}k • +${res.rewardXp} EXP`, true);
+                    showToast(`🚚 Giao đơn sỉ thành công! +${res.rewardCash?.toLocaleString('vi-VN')}đ`);
+                  }
+                }
+              )
+            }
             onSellProduce={(produceId, quantity) =>
               socket.emit(
                 'farm:sell',
@@ -811,7 +826,91 @@ export default function App() {
           />
         )}
 
-        {coupleOpen && <CoupleModal room={room} onClose={() => setCoupleOpen(false)} />}
+        {coupleOpen && (
+          <CoupleModal
+            room={room}
+            onClaimDailyQuest={(questId) =>
+              socket.emit(
+                'daily:claim',
+                { questId },
+                (res: { ok: boolean; error?: string; rewardCash?: number; rewardXp?: number }) => {
+                  if (!res.ok) {
+                    sound.playAlert();
+                    showToast(res.error || 'Chưa nhận được!');
+                  } else {
+                    sound.playCoin();
+                    triggerCoinJuice(`+${Math.round((res.rewardCash || 0) / 1000)}k • +${res.rewardXp} EXP`, true);
+                    showToast(`📋 Nhận thưởng Daily thành công!`);
+                  }
+                }
+              )
+            }
+            onClaimDailyChest={(milestone) =>
+              socket.emit(
+                'daily:chest',
+                { milestone },
+                (res: { ok: boolean; error?: string; rewardCash?: number; bonusText?: string }) => {
+                  if (!res.ok) {
+                    sound.playAlert();
+                    showToast(res.error || 'Chưa mở được rương!');
+                  } else {
+                    sound.playWin();
+                    triggerCoinJuice(`🎁 Rương ${milestone}: +${Math.round((res.rewardCash || 0) / 1000)}k!`, true);
+                    showToast(`🎁 Mở Rương ${milestone}: +${res.rewardCash?.toLocaleString('vi-VN')}đ (${res.bonusText})!`);
+                  }
+                }
+              )
+            }
+            onDailyCheckIn={() =>
+              socket.emit(
+                'daily:checkin',
+                (res: { ok: boolean; error?: string; streakDays?: number; rewardCash?: number }) => {
+                  if (!res.ok) {
+                    sound.playAlert();
+                    showToast(res.error || 'Đã điểm danh rồi!');
+                  } else {
+                    sound.playPerfect(2);
+                    triggerCoinJuice(`🔥 Ngày ${res.streakDays}/7 +${Math.round((res.rewardCash || 0) / 1000)}k!`, true);
+                    showToast(`🔥 Điểm danh Ngày ${res.streakDays}/7 thành công!`);
+                  }
+                }
+              )
+            }
+            onBuyUpgrade={(upgradeId) =>
+              socket.emit(
+                'upgrade:buy',
+                { upgradeId },
+                (res: { ok: boolean; error?: string; newLevel?: number }) => {
+                  if (!res.ok) {
+                    sound.playAlert();
+                    showToast(res.error || 'Chưa nâng cấp được!');
+                  } else {
+                    sound.playWin();
+                    triggerCoinJuice(`⚡ Nâng cấp Lv.${res.newLevel}!`, true);
+                    showToast(`⚡ Đã nâng cấp lên Lv.${res.newLevel} (+60 EXP)!`);
+                  }
+                }
+              )
+            }
+            onClaimLevelReward={(level) =>
+              socket.emit(
+                'level:claim',
+                { level },
+                (res: { ok: boolean; error?: string; rewardCash?: number }) => {
+                  if (!res.ok) {
+                    sound.playAlert();
+                    showToast(res.error || 'Chưa nhận được quà mốc này!');
+                  } else {
+                    sound.playWin();
+                    triggerCoinJuice(`🌟 Quà Lv.${level} +${Math.round((res.rewardCash || 0) / 1000)}k!`, true);
+                    showToast(`🌟 Nhận Quà Mốc Lv.${level} (+${res.rewardCash?.toLocaleString('vi-VN')}đ)!`);
+                  }
+                }
+              )
+            }
+            onClose={() => setCoupleOpen(false)}
+          />
+        )}
       </div>
     </div>
   );

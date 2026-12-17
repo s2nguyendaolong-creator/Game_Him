@@ -6,7 +6,9 @@ import {
   PLAYER_INJURY_HEAL_COST,
   syncPlayersDailyAndEnergy,
 } from './jobService.js';
-import { getFarmState } from './farmService.js';
+import { getFarmRateHistory, getFarmState, getOrCreateTruckOrder } from './farmService.js';
+import { getDailyQuestsState } from './dailyQuestService.js';
+import { getCoupleLevelState, getRoomUpgrades } from './upgradeService.js';
 import {
   getOrRefreshMarketPrices,
   getShopCustomers,
@@ -966,9 +968,14 @@ export function getRoomState(
   const activeFurnitureSets = computeActiveFurnitureSets(
     furnitureRows.map((f) => String(f.furniture_id))
   );
-  // Buff thực tế từ Bộ Nội Thất Theo Set:
-  // - festival: +10% May mắn 12h
-  const luckBonus = activeFurnitureSets.includes('festival') ? 10 : 0;
+  const upgrades = getRoomUpgrades(code);
+  const coupleLevel = getCoupleLevelState(code);
+  const dailyQuests = getDailyQuestsState(code);
+  const farmTruckOrder = getOrCreateTruckOrder(code);
+  const farmRateHistory = getFarmRateHistory(code);
+  // Buff thực tế từ Bộ Nội Thất Theo Set + Cây Nâng Cấp Tiện Nghi Hĩm Xí:
+  const luckBonus =
+    (activeFurnitureSets.includes('festival') ? 10 : 0) + (upgrades.pet_comfort - 1) * 4;
 
   return {
     code,
@@ -977,6 +984,11 @@ export function getRoomState(
     houseLevel,
     renovation: parseRenovation(freshRoom.room_styles_json),
     activeFurnitureSets,
+    coupleLevel,
+    dailyQuests,
+    upgrades,
+    farmTruckOrder,
+    farmRateHistory,
     mainShopModel: (freshRoom.main_shop_model as MainShopModel | null) || null,
     shopInventory,
     shopCustomers,

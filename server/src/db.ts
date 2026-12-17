@@ -181,6 +181,27 @@ export function initDatabase(): void {
       PRIMARY KEY (room_code, produce_id),
       FOREIGN KEY (room_code) REFERENCES rooms(code) ON DELETE CASCADE
     );
+
+    -- Nhánh 03: Nhiệm vụ Daily & Chuỗi điểm danh
+    CREATE TABLE IF NOT EXISTS daily_quests (
+      room_code TEXT PRIMARY KEY,
+      date_key TEXT NOT NULL,
+      streak_days INTEGER NOT NULL DEFAULT 1,
+      checked_in_date TEXT NOT NULL DEFAULT '',
+      state_json TEXT NOT NULL DEFAULT '{}',
+      updated_at INTEGER NOT NULL DEFAULT 0,
+      FOREIGN KEY (room_code) REFERENCES rooms(code) ON DELETE CASCADE
+    );
+
+    -- Nhánh 04: Cây Nâng Cấp Tài Nguyên (5 trụ cột Lv.1 -> Lv.5)
+    CREATE TABLE IF NOT EXISTS room_upgrades (
+      room_code TEXT NOT NULL,
+      upgrade_id TEXT NOT NULL,
+      level INTEGER NOT NULL DEFAULT 1,
+      updated_at INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (room_code, upgrade_id),
+      FOREIGN KEY (room_code) REFERENCES rooms(code) ON DELETE CASCADE
+    );
   `);
 
   // Safe migrations cho DB đã tạo từ các giai đoạn trước
@@ -193,6 +214,9 @@ export function initDatabase(): void {
     `ALTER TABLE rooms ADD COLUMN main_shop_model TEXT`,
     `ALTER TABLE rooms ADD COLUMN farm_plot_count INTEGER NOT NULL DEFAULT 6`,
     `ALTER TABLE rooms ADD COLUMN room_styles_json TEXT NOT NULL DEFAULT '{}'`,
+    `ALTER TABLE rooms ADD COLUMN couple_xp INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE rooms ADD COLUMN couple_level INTEGER NOT NULL DEFAULT 1`,
+    `ALTER TABLE rooms ADD COLUMN claimed_level_rewards_json TEXT NOT NULL DEFAULT '[]'`,
     `ALTER TABLE pets ADD COLUMN accessory TEXT NOT NULL DEFAULT ''`,
     `ALTER TABLE furniture_placements ADD COLUMN scale REAL NOT NULL DEFAULT 1`,
     `ALTER TABLE furniture_placements ADD COLUMN flip_x INTEGER NOT NULL DEFAULT 0`,

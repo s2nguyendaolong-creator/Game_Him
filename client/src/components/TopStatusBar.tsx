@@ -103,10 +103,15 @@ export const TopStatusBar: React.FC<TopStatusBarProps> = ({
               sound.playPop();
               onOpenCouple();
             }}
-            title="Sổ Kỷ Niệm, Nhiệm Vụ Đôi & Bộ Sưu Tập"
-            className="px-1.5 py-1 rounded-full bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs active:scale-90 transition"
+            title="Nhiệm vụ Daily, Nâng Cấp Tài Nguyên & Level Cặp Đôi"
+            className="relative px-2 py-1 rounded-full bg-rose-100 hover:bg-rose-200 text-rose-800 text-[10.5px] font-black active:scale-90 transition flex items-center gap-0.5"
           >
-            💑
+            <span>🏆</span>
+            <span>Lv.{room.coupleLevel?.level || 1}</span>
+            {((room.dailyQuests && !room.dailyQuests.checkedInToday) ||
+              room.dailyQuests?.quests.some((q) => q.progress >= q.target && !q.claimed)) && (
+              <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-red-500 border border-white animate-ping" />
+            )}
           </button>
           <button
             type="button"

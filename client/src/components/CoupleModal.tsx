@@ -1,197 +1,461 @@
-import React from 'react';
-import { Award, CheckCircle2, Heart, Smartphone, Sparkles, X } from 'lucide-react';
-import type { RoomState } from '../../../shared/types';
+import React, { useState } from 'react';
+import { Award, CheckCircle2, Flame, Gift, Heart, Smartphone, Sparkles, X, Zap } from 'lucide-react';
+import type { RoomState, UpgradeId } from '../../../shared/types';
 import { FURNITURE_SETS } from '../data/furnitureCatalog';
 
 interface CoupleModalProps {
   room: RoomState;
+  onClaimDailyQuest: (questId: string) => void;
+  onClaimDailyChest: (milestone: number) => void;
+  onDailyCheckIn: () => void;
+  onBuyUpgrade: (upgradeId: UpgradeId) => void;
+  onClaimLevelReward: (level: number) => void;
   onClose: () => void;
 }
+
+const UPGRADE_UI_LIST: {
+  id: UpgradeId;
+  name: string;
+  emoji: string;
+  costs: number[];
+  descByLevel: string[];
+}[] = [
+  {
+    id: 'energy',
+    name: 'Thể Lực & Hồi Năng Lượng',
+    emoji: '⚡',
+    costs: [400000, 900000, 1800000, 3500000],
+    descByLevel: ['100⚡ • Hồi 60s', '120⚡ • Hồi 52s', '140⚡ • Hồi 45s', '160⚡ • Hồi 38s', '200⚡ • Hồi 30s'],
+  },
+  {
+    id: 'farm_soil',
+    name: 'Đất Màu Mỡ Nông Trại',
+    emoji: '🌾',
+    costs: [350000, 800000, 1600000, 3200000],
+    descByLevel: ['Chuẩn 100%', 'Chín nhanh -8%', 'Chín -16% • +10% x2', 'Chín -24% • +20% x2', 'Chín -32% • +35% x2'],
+  },
+  {
+    id: 'shop_display',
+    name: 'Tủ Mát & Quầy Tiệm Chính',
+    emoji: '🏪',
+    costs: [400000, 900000, 1800000, 3600000],
+    descByLevel: ['Độ tươi chuẩn', 'Chậm hỏng -15%', '-30% • Tip +5%', '-45% • Tip +10%', '-60% • Tip +18%'],
+  },
+  {
+    id: 'kitchen_craft',
+    name: 'Bếp Chế Biến Cao Cấp',
+    emoji: '🍰',
+    costs: [450000, 1000000, 2000000, 4000000],
+    descByLevel: ['Giá bán 100%', 'Giá bán +10%', '+20% • Giao sỉ x1.2', '+30% • Giao sỉ x1.3', '+45% • Giao sỉ x1.4'],
+  },
+  {
+    id: 'pet_comfort',
+    name: 'Tiện Nghi Hĩm & Xí',
+    emoji: '🐾',
+    costs: [350000, 850000, 1700000, 3400000],
+    descByLevel: ['Lộc chuẩn', 'Lộc +4% • Bớt Stress', 'Lộc +8% • Bớt Stress', 'Lộc +12% • Bớt Stress', 'Lộc +16% • Siêu may'],
+  },
+];
+
+const LEVEL_MILESTONES_UI = [
+  { level: 2, cash: '250k', perk: 'Mở khóa Bếp Chế Biến nâng cao (+5 công thức)' },
+  { level: 3, cash: '400k', perk: 'Mở khóa Đơn Hàng Giao Sỉ (Truck Order)' },
+  { level: 4, cash: '600k', perk: 'Tăng thưởng Rương Năng Động & Quỹ chung' },
+  { level: 5, cash: '900k', perk: 'Danh hiệu Nhà Kinh Doanh Vàng' },
+  { level: 6, cash: '1.2tr', perk: 'Quà Tài Phú Cấp 6' },
+  { level: 8, cash: '1.8tr', perk: 'Quà Đại Gia Phố Hoa Cấp 8' },
+  { level: 10, cash: '3tr', perk: 'Huy hiệu Huyền Thoại Nhà Hĩm Xí' },
+];
 
 function formatMoney(v: number): string {
   if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(2).replace(/\.00$/, '')}tr`;
   return `${Math.round(v / 1000)}k`;
 }
 
-export const CoupleModal: React.FC<CoupleModalProps> = ({ room, onClose }) => {
+export const CoupleModal: React.FC<CoupleModalProps> = ({
+  room,
+  onClaimDailyQuest,
+  onClaimDailyChest,
+  onDailyCheckIn,
+  onBuyUpgrade,
+  onClaimLevelReward,
+  onClose,
+}) => {
+  const [tab, setTab] = useState<'daily' | 'upgrades' | 'level'>('daily');
+
   const totalAssets =
     room.sharedFund + room.players.male.wallet + room.players.female.wallet;
-
-  const coupleTitle =
-    totalAssets >= 8_000_000
-      ? '👑 Tỷ Phú Nhà Hĩm Xí'
-      : totalAssets >= 3_500_000
-        ? '💐 Chủ Tiệm Phố Hoa Thành Đạt'
-        : totalAssets >= 1_800_000
-          ? '🌾 Đôi Uyên Ương Chăm Chỉ'
-          : '🏡 Tân Thủ Dọn Về Ở Chung';
-
   const ownedFurnitureIds = new Set(room.furniture.map((f) => f.furnitureId));
 
-  // 3 Nhiệm vụ đôi hằng ngày tự động đồng bộ realtime từ RoomState
-  const totalJobsToday =
-    room.players.male.dailyRegularJobsDone +
-    room.players.female.dailyRegularJobsDone +
-    room.players.male.dailyMysteryJobsDone +
-    room.players.female.dailyMysteryJobsDone;
-  const bothPetsHappy = room.pets.him.socialBond >= 70 && room.pets.xi.socialBond >= 70;
-  const loyalCustomers = room.shopCustomers.filter((c) => c.loyaltyLevel >= 2).length;
-
-  const quests = [
-    {
-      id: 'q_jobs',
-      title: 'Cả 2 cùng đi làm kiếm tiền (tổng 2 ca hôm nay)',
-      progress: `${Math.min(2, totalJobsToday)}/2`,
-      done: totalJobsToday >= 2,
-      emoji: '💼',
-    },
-    {
-      id: 'q_pets',
-      title: 'Giữ Hĩm & Xí vui vẻ (Gắn kết ≥ 70%)',
-      progress: `${Math.round(Math.min(room.pets.him.socialBond, room.pets.xi.socialBond))}%`,
-      done: bothPetsHappy,
-      emoji: '🐾',
-    },
-    {
-      id: 'q_loyal',
-      title: 'Xây dựng khách quen thân thiết Lv.2 tại Tiệm chính',
-      progress: `${Math.min(1, loyalCustomers)}/1`,
-      done: loyalCustomers >= 1,
-      emoji: '🌟',
-    },
-  ];
+  const dq = room.dailyQuests;
+  const cl = room.coupleLevel;
+  const xpPct = Math.min(100, Math.round((cl.xp / Math.max(1, cl.nextLevelXp)) * 100));
 
   return (
-    <div className="absolute inset-0 z-50 bg-stone-900/55 backdrop-blur-xs flex items-end sm:items-center justify-center p-2.5">
-      <div className="w-full max-w-md max-h-[86dvh] bg-[#fffaf2] rounded-3xl border-2 border-[#e4cfba] shadow-2xl flex flex-col overflow-hidden">
-        {/* Header */}
-        <div className="px-4 py-3 bg-gradient-to-r from-rose-100 via-amber-100 to-sky-100 border-b-2 border-[#e4cfba] flex items-center justify-between">
-          <div>
-            <h3 className="text-sm font-black text-[#5c4538] flex items-center gap-1.5">
-              <Heart className="w-4 h-4 text-rose-500 fill-rose-500" />
-              Sổ Kỷ Niệm & Bộ Sưu Tập
-            </h3>
-            <p className="text-[10px] font-extrabold text-[#8c705f]">
-              {room.players.male.displayName} ❤️ {room.players.female.displayName} • {room.houseName}
-            </p>
+    <div className="fixed inset-0 z-50 bg-stone-900/55 backdrop-blur-xs flex items-end sm:items-center justify-center p-2">
+      <div className="w-full max-w-md max-h-[88dvh] bg-[#fffaf2] rounded-3xl border-2 border-[#e4cfba] shadow-2xl flex flex-col overflow-hidden">
+        {/* Header + Thanh Level Tài Nguyên */}
+        <div className="px-4 py-3 bg-gradient-to-r from-rose-100 via-amber-100 to-sky-100 border-b-2 border-[#e4cfba] space-y-1.5">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-sm font-black text-[#5c4538] flex items-center gap-1.5">
+                <Heart className="w-4 h-4 text-rose-500 fill-rose-500" />
+                Trung Tâm Phát Triển • Lv.{cl.level}
+              </h3>
+              <p className="text-[10px] font-extrabold text-[#8c705f]">
+                {room.players.male.displayName} ❤️ {room.players.female.displayName} • Quỹ:{' '}
+                <span className="text-emerald-700">{formatMoney(room.sharedFund)}</span>
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1.5 rounded-full bg-white/80 hover:bg-white text-[#6b5244]"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
+          {/* Thanh EXP Level */}
+          <div className="space-y-0.5">
+            <div className="flex justify-between text-[10px] font-black text-amber-900">
+              <span>🌟 Cấp Độ Thu Thập Lv.{cl.level}</span>
+              <span>
+                {cl.xp}/{cl.nextLevelXp} EXP
+              </span>
+            </div>
+            <div className="h-2 rounded-full bg-white/80 overflow-hidden border border-amber-200">
+              <div
+                className="h-full bg-gradient-to-r from-amber-400 to-rose-400 transition-all duration-300"
+                style={{ width: `${xpPct}%` }}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* 3 Tab chính: Daily (Nhánh 3) | Nâng Cấp (Nhánh 4) | Level & Kỷ Niệm */}
+        <div className="grid grid-cols-3 gap-1 p-2 bg-[#f6e8d7]/60 border-b border-[#e4cfba]">
           <button
             type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-full bg-white/80 hover:bg-white text-[#6b5244]"
+            onClick={() => setTab('daily')}
+            className={`py-1.5 rounded-xl text-[11px] font-black transition ${
+              tab === 'daily' ? 'bg-white text-[#5c4538] shadow-xs' : 'text-[#8c705f]'
+            }`}
           >
-            <X className="w-4 h-4" />
+            📋 Daily
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('upgrades')}
+            className={`py-1.5 rounded-xl text-[11px] font-black transition ${
+              tab === 'upgrades' ? 'bg-white text-[#5c4538] shadow-xs' : 'text-[#8c705f]'
+            }`}
+          >
+            ⚡ Nâng Cấp
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('level')}
+            className={`py-1.5 rounded-xl text-[11px] font-black transition ${
+              tab === 'level' ? 'bg-white text-[#5c4538] shadow-xs' : 'text-[#8c705f]'
+            }`}
+          >
+            🌟 Level & Set
           </button>
         </div>
 
         <div className="flex-1 overflow-y-auto p-3.5 space-y-3">
-          {/* Thẻ Danh hiệu & Tổng tài sản cặp đôi */}
-          <div className="p-3 rounded-2xl bg-gradient-to-br from-amber-50 to-rose-50 border-2 border-amber-200 space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-black text-amber-900 flex items-center gap-1">
-                <Award className="w-4 h-4 text-amber-500" /> {coupleTitle}
-              </span>
-              <span className="px-2 py-0.5 rounded-full bg-white text-[10px] font-black text-amber-800 border border-amber-200">
-                Nhà Cấp {room.houseLevel}/4
-              </span>
-            </div>
-            <div className="grid grid-cols-3 gap-1.5 text-center">
-              <div className="p-2 rounded-xl bg-white/90 border border-amber-100">
-                <div className="text-[10px] font-bold text-stone-500">Tổng tài sản</div>
-                <div className="text-xs font-black text-emerald-700">{formatMoney(totalAssets)}</div>
-              </div>
-              <div className="p-2 rounded-xl bg-white/90 border border-amber-100">
-                <div className="text-[10px] font-bold text-stone-500">Nội thất</div>
-                <div className="text-xs font-black text-amber-700">{room.furniture.length} món</div>
-              </div>
-              <div className="p-2 rounded-xl bg-white/90 border border-amber-100">
-                <div className="text-[10px] font-bold text-stone-500">Đất nông trại</div>
-                <div className="text-xs font-black text-sky-700">{room.farmPlotCount} ô</div>
-              </div>
-            </div>
-          </div>
-
-          {/* 3 Nhiệm vụ đôi hằng ngày */}
-          <div className="space-y-1.5">
-            <div className="text-xs font-black text-[#5c4538] flex items-center gap-1">
-              <Sparkles className="w-3.5 h-3.5 text-amber-500" /> Nhiệm Vụ Đôi Hôm Nay
-            </div>
-            <div className="space-y-1.5">
-              {quests.map((q) => (
-                <div
-                  key={q.id}
-                  className={`p-2.5 rounded-2xl border flex items-center justify-between gap-2 ${
-                    q.done
-                      ? 'bg-emerald-50 border-emerald-200'
-                      : 'bg-white border-[#ead9c6]'
+          {/* ===== TAB 1: NHIỆM VỤ DAILY, RƯƠNG NĂNG ĐỘNG & ĐIỂM DANH 7 NGÀY (NHÁNH 03) ===== */}
+          {tab === 'daily' && (
+            <div className="space-y-3">
+              {/* Điểm danh chuỗi 7 ngày */}
+              <div className="p-3 rounded-2xl bg-gradient-to-r from-orange-50 to-amber-50 border-2 border-amber-200 flex items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-black text-amber-950 flex items-center gap-1">
+                    <Flame className="w-4 h-4 text-orange-500" />
+                    Chuỗi Điểm Danh Ngày {dq.streakDays}/7
+                  </div>
+                  <div className="text-[10px] font-bold text-amber-800">
+                    Ngày 7 thưởng nóng +500k Quỹ chung!
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={dq.checkedInToday}
+                  onClick={onDailyCheckIn}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-black shrink-0 transition active:scale-95 ${
+                    dq.checkedInToday
+                      ? 'bg-emerald-100 text-emerald-700'
+                      : 'bg-gradient-to-r from-amber-400 to-orange-400 text-white shadow-xs'
                   }`}
                 >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="text-lg">{q.emoji}</span>
-                    <span className="text-[11px] font-bold text-[#5c4538] leading-snug">
-                      {q.title}
-                    </span>
-                  </div>
-                  <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-black shrink-0 flex items-center gap-0.5 ${
-                      q.done ? 'bg-emerald-500 text-white' : 'bg-amber-100 text-amber-900'
-                    }`}
-                  >
-                    {q.done && <CheckCircle2 className="w-3 h-3" />}
-                    {q.progress}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
+                  {dq.checkedInToday ? '✓ Đã điểm danh' : 'Điểm danh'}
+                </button>
+              </div>
 
-          {/* Tiến độ 4 Bộ Nội Thất Theo Set */}
-          <div className="space-y-1.5">
-            <div className="text-xs font-black text-[#5c4538]">🛋️ Bộ Sưu Tập Nội Thất Theo Set</div>
-            <div className="grid grid-cols-2 gap-2">
-              {FURNITURE_SETS.map((set) => {
-                const count = set.itemIds.filter((id) => ownedFurnitureIds.has(id)).length;
-                const completed = count >= set.itemIds.length;
-                return (
+              {/* Thanh Năng Động 0 -> 100 & 3 Rương Mốc */}
+              <div className="p-3 rounded-2xl bg-white border-2 border-[#e4cfba] space-y-2">
+                <div className="flex items-center justify-between text-xs font-black text-[#5c4538]">
+                  <span className="flex items-center gap-1">
+                    <Gift className="w-4 h-4 text-rose-500" /> Điểm Năng Động Ngày
+                  </span>
+                  <span className="text-amber-700">{dq.activityPoints}/100 điểm</span>
+                </div>
+                <div className="h-2 rounded-full bg-[#efe2d2] overflow-hidden">
                   <div
-                    key={set.id}
-                    className={`p-2.5 rounded-2xl border space-y-1 ${
-                      completed
-                        ? 'bg-amber-50 border-amber-400'
-                        : 'bg-white border-[#ead9c6]'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-base">{set.emoji}</span>
-                      <span
-                        className={`text-[10px] font-black px-1.5 py-0.5 rounded-full ${
-                          completed ? 'bg-amber-400 text-amber-950' : 'bg-stone-100 text-stone-600'
+                    className="h-full bg-gradient-to-r from-amber-400 to-emerald-500 transition-all"
+                    style={{ width: `${dq.activityPoints}%` }}
+                  />
+                </div>
+                <div className="grid grid-cols-3 gap-1.5 pt-1">
+                  {[
+                    { m: 40, label: '120k + 15⚡' },
+                    { m: 80, label: '250k + Pet' },
+                    { m: 100, label: '450k + Bí Ẩn' },
+                  ].map((c) => {
+                    const claimed = dq.claimedChests.includes(c.m);
+                    const ready = dq.activityPoints >= c.m && !claimed;
+                    return (
+                      <button
+                        key={c.m}
+                        type="button"
+                        disabled={!ready}
+                        onClick={() => onClaimDailyChest(c.m)}
+                        className={`p-2 rounded-xl border text-center transition active:scale-95 ${
+                          claimed
+                            ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                            : ready
+                              ? 'bg-amber-100 border-amber-400 text-amber-950 animate-pulse shadow-xs'
+                              : 'bg-stone-50 border-stone-200 text-stone-400'
                         }`}
                       >
-                        {count}/{set.itemIds.length}
+                        <div className="text-sm">{claimed ? '✅' : '🎁'}</div>
+                        <div className="text-[10px] font-black">Mốc {c.m}</div>
+                        <div className="text-[9px] font-bold">{c.label}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Danh sách 5 Nhiệm vụ Daily */}
+              <div className="space-y-1.5">
+                {dq.quests.map((q) => {
+                  const done = q.progress >= q.target;
+                  return (
+                    <div
+                      key={q.id}
+                      className={`p-2.5 rounded-2xl border flex items-center justify-between gap-2 ${
+                        q.claimed
+                          ? 'bg-emerald-50/70 border-emerald-200'
+                          : done
+                            ? 'bg-amber-50 border-amber-300'
+                            : 'bg-white border-[#ead9c6]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="text-xl">{q.emoji}</span>
+                        <div className="min-w-0">
+                          <div className="text-[11px] font-black text-[#5c4538] leading-snug">
+                            {q.title}
+                          </div>
+                          <div className="text-[9.5px] font-bold text-[#8c705f]">
+                            Thưởng: +{(q.rewardCash / 1000).toFixed(0)}k • +{q.rewardXp} EXP • +{q.activityPoints} điểm
+                          </div>
+                        </div>
+                      </div>
+                      {q.claimed ? (
+                        <span className="px-2 py-1 rounded-xl bg-emerald-100 text-emerald-700 text-[10px] font-black shrink-0 flex items-center gap-0.5">
+                          <CheckCircle2 className="w-3 h-3" /> Xong
+                        </span>
+                      ) : done ? (
+                        <button
+                          type="button"
+                          onClick={() => onClaimDailyQuest(q.id)}
+                          className="px-2.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-500 text-amber-950 text-[10.5px] font-black shrink-0 active:scale-95"
+                        >
+                          Nhận
+                        </button>
+                      ) : (
+                        <span className="px-2 py-1 rounded-xl bg-stone-100 text-stone-600 text-[10px] font-black shrink-0">
+                          {q.progress}/{q.target}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* ===== TAB 2: CÂY NÂNG CẤP TÀI NGUYÊN 5 TRỤ CỘT (NHÁNH 04) ===== */}
+          {tab === 'upgrades' && (
+            <div className="space-y-2.5">
+              <div className="text-[11px] font-bold text-[#8c705f]">
+                Tái đầu tư Quỹ chung để nâng cấp vĩnh viễn 5 trụ cột (+60 EXP mỗi lần nâng cấp):
+              </div>
+              {UPGRADE_UI_LIST.map((u) => {
+                const lv = room.upgrades?.[u.id] || 1;
+                const isMax = lv >= 5;
+                const nextCost = isMax ? 0 : u.costs[lv - 1];
+                const canAfford = !isMax && room.sharedFund >= nextCost;
+                return (
+                  <div
+                    key={u.id}
+                    className="p-3 rounded-2xl bg-white border-2 border-[#ead9c6] flex items-center justify-between gap-2"
+                  >
+                    <div className="flex items-start gap-2.5 min-w-0">
+                      <span className="text-2xl">{u.emoji}</span>
+                      <div className="min-w-0">
+                        <div className="text-xs font-black text-[#5c4538] flex items-center gap-1.5">
+                          <span className="truncate">{u.name}</span>
+                          <span className="px-1.5 py-0.2 rounded-full bg-amber-100 text-amber-900 text-[9.5px] shrink-0">
+                            Lv.{lv}/5
+                          </span>
+                        </div>
+                        <div className="text-[10px] font-bold text-emerald-700 mt-0.5">
+                          Hiện tại: {u.descByLevel[lv - 1]}
+                        </div>
+                        {!isMax && (
+                          <div className="text-[9.5px] font-bold text-stone-500">
+                            Cấp kế (Lv.{lv + 1}): {u.descByLevel[lv]}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    {isMax ? (
+                      <span className="px-2.5 py-1.5 rounded-xl bg-emerald-100 text-emerald-700 text-[10px] font-black shrink-0">
+                        MAX ✓
                       </span>
-                    </div>
-                    <div className="text-[11px] font-black text-[#5c4538] leading-tight">
-                      {set.name}
-                    </div>
-                    <div className="text-[9.5px] font-bold text-[#8c705f] leading-tight">
-                      {completed ? '✨ Đã kích hoạt: ' : ''}
-                      {set.buffLabel}
-                    </div>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={!canAfford}
+                        onClick={() => onBuyUpgrade(u.id)}
+                        className={`px-3 py-1.5 rounded-xl text-[10.5px] font-black shrink-0 transition active:scale-95 flex items-center gap-1 ${
+                          canAfford
+                            ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'
+                            : 'bg-stone-200 text-stone-400 cursor-not-allowed'
+                        }`}
+                      >
+                        <Zap className="w-3 h-3" /> {formatMoney(nextCost)}
+                      </button>
+                    )}
                   </div>
                 );
               })}
             </div>
-          </div>
+          )}
 
-          {/* Mẹo cài đặt ra màn hình chính như App thật (PWA) */}
-          <div className="p-2.5 rounded-2xl bg-sky-50 border border-sky-200 flex items-start gap-2">
-            <Smartphone className="w-4 h-4 text-sky-600 shrink-0 mt-0.5" />
-            <div className="text-[10px] font-bold text-sky-900 leading-relaxed">
-              <b>Mẹo chơi như App thật:</b> Trên iPhone bấm <i>Chia sẻ → Thêm vào MH chính</i>; trên
-              Android bấm <i>⋮ → Cài đặt ứng dụng</i> để mở game toàn màn hình 1 chạm!
+          {/* ===== TAB 3: LEVEL MỞ KHÓA, BỘ SET NỘI THẤT & KỶ NIỆM ===== */}
+          {tab === 'level' && (
+            <div className="space-y-3">
+              {/* Tổng quan tài sản */}
+              <div className="grid grid-cols-3 gap-1.5 text-center">
+                <div className="p-2 rounded-xl bg-white border border-amber-200">
+                  <div className="text-[10px] font-bold text-stone-500">Tổng tài sản</div>
+                  <div className="text-xs font-black text-emerald-700">{formatMoney(totalAssets)}</div>
+                </div>
+                <div className="p-2 rounded-xl bg-white border border-amber-200">
+                  <div className="text-[10px] font-bold text-stone-500">Nội thất</div>
+                  <div className="text-xs font-black text-amber-700">{room.furniture.length} món</div>
+                </div>
+                <div className="p-2 rounded-xl bg-white border border-amber-200">
+                  <div className="text-[10px] font-bold text-stone-500">Đất vườn</div>
+                  <div className="text-xs font-black text-sky-700">{room.farmPlotCount} ô</div>
+                </div>
+              </div>
+
+              {/* Mốc thưởng Level thu thập tài nguyên */}
+              <div className="space-y-1.5">
+                <div className="text-xs font-black text-[#5c4538] flex items-center gap-1">
+                  <Award className="w-4 h-4 text-amber-500" /> Mốc Quà & Mở Khóa Theo Level
+                </div>
+                {LEVEL_MILESTONES_UI.map((m) => {
+                  const unlocked = cl.level >= m.level;
+                  const claimed = cl.claimedLevels.includes(m.level);
+                  return (
+                    <div
+                      key={m.level}
+                      className={`p-2.5 rounded-2xl border flex items-center justify-between gap-2 ${
+                        claimed
+                          ? 'bg-emerald-50 border-emerald-200'
+                          : unlocked
+                            ? 'bg-amber-50 border-amber-400'
+                            : 'bg-white border-[#ead9c6] opacity-80'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="text-[11px] font-black text-[#5c4538]">
+                          🌟 Level {m.level} • Thưởng +{m.cash}
+                        </div>
+                        <div className="text-[9.5px] font-bold text-[#8c705f]">{m.perk}</div>
+                      </div>
+                      {claimed ? (
+                        <span className="px-2 py-1 rounded-xl bg-emerald-100 text-emerald-700 text-[10px] font-black shrink-0">
+                          ✓ Đã nhận
+                        </span>
+                      ) : unlocked ? (
+                        <button
+                          type="button"
+                          onClick={() => onClaimLevelReward(m.level)}
+                          className="px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-rose-400 text-white text-[10.5px] font-black shrink-0 animate-bounce"
+                        >
+                          Nhận quà!
+                        </button>
+                      ) : (
+                        <span className="px-2 py-1 rounded-xl bg-stone-100 text-stone-500 text-[10px] font-black shrink-0">
+                          Khóa
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Bộ Sưu Tập Nội Thất Theo Set */}
+              <div className="space-y-1.5">
+                <div className="text-xs font-black text-[#5c4538] flex items-center gap-1">
+                  <Sparkles className="w-3.5 h-3.5 text-amber-500" /> Bộ Sưu Tập Nội Thất Theo Set
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  {FURNITURE_SETS.map((set) => {
+                    const count = set.itemIds.filter((id) => ownedFurnitureIds.has(id)).length;
+                    const completed = count >= set.itemIds.length;
+                    return (
+                      <div
+                        key={set.id}
+                        className={`p-2 rounded-2xl border space-y-0.5 ${
+                          completed ? 'bg-amber-50 border-amber-400' : 'bg-white border-[#ead9c6]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span>{set.emoji}</span>
+                          <span className="text-[10px] font-black text-amber-800">
+                            {count}/{set.itemIds.length}
+                          </span>
+                        </div>
+                        <div className="text-[10.5px] font-black text-[#5c4538] leading-tight">
+                          {set.name}
+                        </div>
+                        <div className="text-[9px] font-bold text-[#8c705f] leading-tight">
+                          {completed ? '✨ Đã kích hoạt: ' : ''}
+                          {set.buffLabel}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="p-2.5 rounded-2xl bg-sky-50 border border-sky-200 flex items-start gap-2">
+                <Smartphone className="w-4 h-4 text-sky-600 shrink-0 mt-0.5" />
+                <div className="text-[10px] font-bold text-sky-900 leading-relaxed">
+                  <b>Cài App toàn màn hình:</b> iPhone bấm <i>Chia sẻ → Thêm vào MH chính</i>; Android bấm{' '}
+                  <i>⋮ → Cài đặt ứng dụng</i>!
+                </div>
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </div>
     </div>

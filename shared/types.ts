@@ -173,6 +173,45 @@ export interface RoomRenovationState {
   savedLayouts?: Record<string, SavedRoomLayout>; // 'slot1' | 'slot2' | 'slot3'
 }
 
+export interface DailyQuestItemState {
+  id: string;
+  title: string;
+  emoji: string;
+  targetRole: 'male' | 'female' | 'both';
+  progress: number;
+  target: number;
+  rewardCash: number;
+  rewardXp: number;
+  activityPoints: number;
+  claimed: boolean;
+}
+
+export interface DailyQuestsState {
+  dateKey: string;
+  streakDays: number;
+  checkedInToday: boolean;
+  activityPoints: number; // 0..100
+  claimedChests: number[]; // [40, 80, 100]
+  quests: DailyQuestItemState[];
+}
+
+export type UpgradeId = 'energy' | 'farm_soil' | 'shop_display' | 'kitchen_craft' | 'pet_comfort';
+
+export interface TruckOrderState {
+  id: string;
+  title: string;
+  requirements: { produceId: string; qty: number }[];
+  rewardCash: number;
+  rewardXp: number;
+}
+
+export interface CoupleLevelState {
+  level: number;
+  xp: number;
+  nextLevelXp: number;
+  claimedLevels: number[];
+}
+
 export interface RoomState {
   code: string;
   houseName: string;
@@ -180,6 +219,11 @@ export interface RoomState {
   houseLevel: number;
   renovation: RoomRenovationState;
   activeFurnitureSets: string[]; // Các Bộ Nội Thất Theo Set đang kích hoạt buff thực tế!
+  coupleLevel: CoupleLevelState; // Hệ thống Level thu thập tài nguyên & mở khóa tính năng
+  dailyQuests: DailyQuestsState; // Nhánh 03: Nhiệm vụ Daily + Rương Năng Động + Streak
+  upgrades: Record<UpgradeId, number>; // Nhánh 04: 5 trụ cột nâng cấp Lv.1..5
+  farmTruckOrder: TruckOrderState | null; // Nhánh 02: Đơn hàng giao sỉ Hay Day
+  farmRateHistory: Record<string, number[]>; // Nhánh 02: Lịch sử 5 phiên giá nông sản
   mainShopModel: MainShopModel | null; // Mô hình kinh doanh chính: Bán Hoa hoặc Bán Tạp Hóa
   shopInventory: ShopInventoryItem[]; // Kho hàng đã nhập về để bán (kèm giá thị trường & độ tươi)
   shopCustomers: ShopCustomerState[]; // Sổ Khách Quen & Độ Thân Thiết

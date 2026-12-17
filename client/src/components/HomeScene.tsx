@@ -67,7 +67,17 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
   onLoadLayout,
 }) => {
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const worldRef = useRef<HTMLDivElement | null>(null);
   const dragStateRef = useRef({ active: false, startX: 0, startScrollLeft: 0, moved: false });
+  const furnDragRef = useRef<{
+    id: string;
+    startClientX: number;
+    startClientY: number;
+    moved: boolean;
+    x: number;
+    y: number;
+  } | null>(null);
+  const [draggingFurn, setDraggingFurn] = useState<{ id: string; x: number; y: number } | null>(null);
   const [tapRipple, setTapRipple] = useState<{ id: number; x: number; y: number } | null>(null);
   const [expandModalOpen, setExpandModalOpen] = useState(false);
   const [modalTab, setModalTab] = useState<'expand' | 'decor'>('expand');
@@ -328,6 +338,7 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
         className="flex-1 w-full overflow-x-auto overflow-y-hidden touch-pan-x cursor-grab active:cursor-grabbing"
       >
         <div
+          ref={worldRef}
           onClick={handleFloorClick}
           style={{ width: `${WORLD_WIDTH}px` }}
           className="relative h-full select-none"
@@ -403,28 +414,81 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
             ))}
           </div>
 
-          {/* Các món nội thất người chơi đã mua & đặt tự do trong nhà */}
+          {/* Các món nội thất người chơi đã mua & kéo thả đặt tự do chính xác từng vị trí */}
           {room.furniture.map((placement) => {
             const meta = FURNITURE_CATALOG.find((f) => f.id === placement.furnitureId);
             if (!meta) return null;
+            const isDragging = draggingFurn?.id === placement.id;
             const isMoving = movingFurnitureId === placement.id;
+            const drawX = isDragging ? draggingFurn.x : clampX(placement.x);
+            const drawY = isDragging ? draggingFurn.y : clampY(placement.y);
             return (
               <div
                 key={placement.id}
-                onClick={(e) => {
+                onPointerDown={(e) => {
+                  if (photoMode) return;
                   e.stopPropagation();
-                  setMovingFurnitureId(isMoving ? null : placement.id);
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                  furnDragRef.current = {
+                    id: placement.id,
+                    startClientX: e.clientX,
+                    startClientY: e.clientY,
+                    moved: false,
+                    x: clampX(placement.x),
+                    y: clampY(placement.y),
+                  };
                 }}
+                onPointerMove={(e) => {
+                  const d = furnDragRef.current;
+                  if (!d || d.id !== placement.id || !worldRef.current) return;
+                  e.stopPropagation();
+                  const dist = Math.hypot(e.clientX - d.startClientX, e.clientY - d.startClientY);
+                  if (dist > 5) d.moved = true;
+                  if (!d.moved) return;
+                  const rect = worldRef.current.getBoundingClientRect();
+                  const nx = clampX(((e.clientX - rect.left) / rect.width) * 100);
+                  const ny = clampY(((e.clientY - rect.top) / rect.height) * 100);
+                  d.x = nx;
+                  d.y = ny;
+                  setDraggingFurn({ id: placement.id, x: nx, y: ny });
+                }}
+                onPointerUp={(e) => {
+                  const d = furnDragRef.current;
+                  if (!d || d.id !== placement.id) return;
+                  e.stopPropagation();
+                  try {
+                    e.currentTarget.releasePointerCapture(e.pointerId);
+                  } catch {
+                    // ignore
+                  }
+                  furnDragRef.current = null;
+                  if (d.moved) {
+                    setDraggingFurn(null);
+                    onMoveFurniture(placement.id, Number(d.x.toFixed(1)), Number(d.y.toFixed(1)));
+                  } else {
+                    setMovingFurnitureId(isMoving ? null : placement.id);
+                  }
+                }}
+                onClick={(e) => e.stopPropagation()}
                 style={{
-                  left: `${clampX(placement.x)}%`,
-                  top: `${clampY(placement.y)}%`,
-                  zIndex: Math.round(clampY(placement.y)) - 1,
+                  left: `${drawX}%`,
+                  top: `${drawY}%`,
+                  zIndex: isDragging ? 90 : Math.round(drawY) - 1,
                 }}
-                className={`absolute -translate-x-1/2 -translate-y-1/2 cursor-pointer flex flex-col items-center transition ${
-                  isMoving ? 'scale-125 drop-shadow-lg' : 'hover:scale-110'
+                className={`absolute -translate-x-1/2 -translate-y-1/2 touch-none flex flex-col items-center ${
+                  isDragging
+                    ? 'cursor-grabbing scale-110 drop-shadow-xl'
+                    : isMoving
+                      ? 'cursor-grab scale-105 drop-shadow-lg transition'
+                      : 'cursor-grab hover:scale-105 transition'
                 }`}
-                title={`${meta.name} (Chạm để di chuyển)`}
+                title={`${meta.name} (Giữ kéo để di chuyển chính xác, hoặc chạm để chỉnh)`}
               >
+                {isDragging && (
+                  <div className="mb-1 px-2 py-0.5 rounded-full bg-amber-500 text-white text-[9px] font-black shadow-md whitespace-nowrap">
+                    📍 Thả tay để đặt
+                  </div>
+                )}
                 {isMoving && !photoMode && (
                   <div className="mb-0.5 flex items-center gap-1 bg-stone-900/92 text-white px-2 py-1 rounded-full text-[9px] font-black whitespace-nowrap shadow-md">
                     <button

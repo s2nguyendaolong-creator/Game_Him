@@ -12,6 +12,7 @@ import type {
   PetActionAnimationEvent,
   PetId,
   RenovationSlotId,
+  UpgradeId,
 } from '../../shared/types.js';
 import {
   buyAnimalPen,
@@ -19,11 +20,23 @@ import {
   craftFarmProduct,
   expandFarmPlots,
   feedAnimal,
+  fulfillTruckOrder,
   getOrRefreshFarmRates,
   harvestPlot,
   plantCrop,
   sellFarmProduce,
 } from './farmService.js';
+import {
+  checkInDailyStreak,
+  claimDailyChest,
+  claimDailyQuest,
+  incrementDailyQuest,
+} from './dailyQuestService.js';
+import {
+  addRoomXp,
+  buyRoomUpgrade,
+  claimCoupleLevelReward,
+} from './upgradeService.js';
 import {
   completeJobSession,
   healInjuredPlayer,
@@ -134,11 +147,36 @@ export function registerSocketHandlers(io: Server): void {
   }, 15000);
 
   io.on('connection', (socket: Socket) => {
-    // Tự động kích hoạt Cloud Save Realtime sau mọi thao tác của người chơi
+    // Tự động kích hoạt Cloud Save Realtime + tích tiến độ Daily Quest & EXP sau mọi thao tác
     socket.onAny((eventName: string) => {
       if (eventName === 'room:join') return;
       const session = socketSessions.get(socket.id);
-      if (session) scheduleCloudSave(session.roomCode);
+      if (!session) return;
+      scheduleCloudSave(session.roomCode);
+      if (eventName === 'job:complete') {
+        incrementDailyQuest(session.roomCode, 'dq_jobs', 1);
+        addRoomXp(session.roomCode, 25);
+      } else if (
+        eventName === 'farm:harvest' ||
+        eventName === 'farm:collect_animal' ||
+        eventName === 'farm:sell'
+      ) {
+        incrementDailyQuest(session.roomCode, 'dq_farm', 1);
+        addRoomXp(session.roomCode, 18);
+      } else if (eventName === 'shop:sell_order') {
+        incrementDailyQuest(session.roomCode, 'dq_shop', 1);
+        addRoomXp(session.roomCode, 22);
+      } else if (eventName === 'farm:craft' || eventName === 'farm:truck_fulfill') {
+        incrementDailyQuest(session.roomCode, 'dq_craft', 1);
+        addRoomXp(session.roomCode, 30);
+      } else if (
+        eventName === 'pet:care' ||
+        eventName === 'pet:play_together' ||
+        eventName === 'pet:pat'
+      ) {
+        incrementDailyQuest(session.roomCode, 'dq_pet', 1);
+        addRoomXp(session.roomCode, 10);
+      }
     });
 
     socket.on(
@@ -861,6 +899,90 @@ export function registerSocketHandlers(io: Server): void {
         const session = socketSessions.get(socket.id);
         if (!session) return;
         const result = craftFarmProduct(session.roomCode, payload.recipeId, session.role);
+        const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
+        if (state) io.to(session.roomCode).emit('room:state', state);
+        ack?.(result);
+      }
+    );
+
+    socket.on(
+      'farm:truck_fulfill',
+      (ack?: (res: { ok: boolean; error?: string; rewardCash?: number; rewardXp?: number }) => void) => {
+        const session = socketSessions.get(socket.id);
+        if (!session) return;
+        const result = fulfillTruckOrder(session.roomCode, session.role);
+        const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
+        if (state) io.to(session.roomCode).emit('room:state', state);
+        ack?.(result);
+      }
+    );
+
+    socket.on(
+      'daily:claim',
+      (
+        payload: { questId: string },
+        ack?: (res: { ok: boolean; error?: string; rewardCash?: number; rewardXp?: number }) => void
+      ) => {
+        const session = socketSessions.get(socket.id);
+        if (!session) return;
+        const result = claimDailyQuest(session.roomCode, payload.questId, session.role);
+        const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
+        if (state) io.to(session.roomCode).emit('room:state', state);
+        ack?.(result);
+      }
+    );
+
+    socket.on(
+      'daily:chest',
+      (
+        payload: { milestone: number },
+        ack?: (res: { ok: boolean; error?: string; rewardCash?: number; bonusText?: string }) => void
+      ) => {
+        const session = socketSessions.get(socket.id);
+        if (!session) return;
+        const result = claimDailyChest(session.roomCode, payload.milestone, session.role);
+        const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
+        if (state) io.to(session.roomCode).emit('room:state', state);
+        ack?.(result);
+      }
+    );
+
+    socket.on(
+      'daily:checkin',
+      (ack?: (res: { ok: boolean; error?: string; streakDays?: number; rewardCash?: number }) => void) => {
+        const session = socketSessions.get(socket.id);
+        if (!session) return;
+        const result = checkInDailyStreak(session.roomCode, session.role);
+        const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
+        if (state) io.to(session.roomCode).emit('room:state', state);
+        ack?.(result);
+      }
+    );
+
+    socket.on(
+      'upgrade:buy',
+      (
+        payload: { upgradeId: UpgradeId },
+        ack?: (res: { ok: boolean; error?: string; newLevel?: number }) => void
+      ) => {
+        const session = socketSessions.get(socket.id);
+        if (!session) return;
+        const result = buyRoomUpgrade(session.roomCode, payload.upgradeId, session.role);
+        const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
+        if (state) io.to(session.roomCode).emit('room:state', state);
+        ack?.(result);
+      }
+    );
+
+    socket.on(
+      'level:claim',
+      (
+        payload: { level: number },
+        ack?: (res: { ok: boolean; error?: string; rewardCash?: number }) => void
+      ) => {
+        const session = socketSessions.get(socket.id);
+        if (!session) return;
+        const result = claimCoupleLevelReward(session.roomCode, payload.level, session.role);
         const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
         if (state) io.to(session.roomCode).emit('room:state', state);
         ack?.(result);

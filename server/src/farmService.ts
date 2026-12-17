@@ -3,9 +3,11 @@ import type {
   FarmAnimalState,
   FarmBarnItem,
   FarmPlotState,
+  TruckOrderState,
 } from '../../shared/types.js';
 import { db } from './db.js';
 import { addChatMessage } from './roomService.js';
+import { addRoomXp, getRoomUpgrades } from './upgradeService.js';
 
 export interface CropDef {
   id: string;
@@ -158,6 +160,51 @@ export const CRAFT_RECIPES: Record<string, CraftRecipeDef> = {
     baseSellPrice: 580000,
     volatility: 0.38,
   },
+  strawberry_juice: {
+    id: 'strawberry_juice',
+    name: 'Nước Ép Dâu Tây Tươi',
+    ingredients: [{ produceId: 'strawberry', qty: 2 }],
+    baseSellPrice: 360000,
+    volatility: 0.32,
+  },
+  cheese_corn: {
+    id: 'cheese_corn',
+    name: 'Bắp Nướng Bơ Phô Mai',
+    ingredients: [
+      { produceId: 'corn', qty: 2 },
+      { produceId: 'milk', qty: 1 },
+    ],
+    baseSellPrice: 295000,
+    volatility: 0.28,
+  },
+  dried_grape: {
+    id: 'dried_grape',
+    name: 'Nho Mẫu Đơn Sấy VIP',
+    ingredients: [{ produceId: 'shine_grape', qty: 2 }],
+    baseSellPrice: 780000,
+    volatility: 0.42,
+  },
+  gift_basket: {
+    id: 'gift_basket',
+    name: 'Giỏ Quà Nông Sản Cao Cấp',
+    ingredients: [
+      { produceId: 'carrot', qty: 2 },
+      { produceId: 'egg', qty: 2 },
+    ],
+    baseSellPrice: 380000,
+    volatility: 0.3,
+  },
+  flower_cake_combo: {
+    id: 'flower_cake_combo',
+    name: 'Hộp Quà Bánh Dâu & Nho VIP',
+    ingredients: [
+      { produceId: 'strawberry', qty: 1 },
+      { produceId: 'shine_grape', qty: 1 },
+      { produceId: 'milk', qty: 1 },
+    ],
+    baseSellPrice: 720000,
+    volatility: 0.4,
+  },
 };
 
 const ALL_PRODUCE_META: Record<string, { name: string; baseSellPrice: number; volatility: number }> = {
@@ -183,8 +230,19 @@ const ALL_PRODUCE_META: Record<string, { name: string; baseSellPrice: number; vo
 
 const farmRatesByRoom = new Map<
   string,
-  { updatedAt: number; rates: Record<string, { price: number; ratePct: number; trend: 'up' | 'down' | 'flat' }> }
+  {
+    updatedAt: number;
+    rates: Record<string, { price: number; ratePct: number; trend: 'up' | 'down' | 'flat' }>;
+    history: Record<string, number[]>;
+  }
 >();
+
+const truckOrdersByRoom = new Map<string, TruckOrderState>();
+
+export function getFarmRateHistory(roomCode: string): Record<string, number[]> {
+  getOrRefreshFarmRates(roomCode, false);
+  return farmRatesByRoom.get(roomCode.toUpperCase())?.history || {};
+}
 
 export function getOrRefreshFarmRates(
   roomCode: string,
@@ -196,6 +254,8 @@ export function getOrRefreshFarmRates(
   if (prev && !force && now - prev.updatedAt < 60_000) return prev.rates;
 
   const next: Record<string, { price: number; ratePct: number; trend: 'up' | 'down' | 'flat' }> = {};
+  const history: Record<string, number[]> = prev?.history ? { ...prev.history } : {};
+
   for (const [id, meta] of Object.entries(ALL_PRODUCE_META)) {
     const oldPrice = prev?.rates[id]?.price ?? meta.baseSellPrice;
     // Tỉ giá biến động từ -35% đến +55% tùy độ biến động của nông sản!
@@ -207,10 +267,111 @@ export function getOrRefreshFarmRates(
     const ratePct = Math.round(((price - meta.baseSellPrice) / meta.baseSellPrice) * 100);
     const trend: 'up' | 'down' | 'flat' = price > oldPrice ? 'up' : price < oldPrice ? 'down' : 'flat';
     next[id] = { price, ratePct, trend };
+    const prevSeries = history[id] || [meta.baseSellPrice];
+    history[id] = [...prevSeries.slice(-4), price];
   }
 
-  farmRatesByRoom.set(code, { updatedAt: now, rates: next });
+  farmRatesByRoom.set(code, { updatedAt: now, rates: next, history });
   return next;
+}
+
+const TRUCK_ORDER_TEMPLATES: Omit<TruckOrderState, 'id'>[] = [
+  {
+    title: '🚚 Đơn Siêu Thị Sáng: Lúa Mì & Trứng Tươi',
+    requirements: [
+      { produceId: 'wheat', qty: 3 },
+      { produceId: 'egg', qty: 2 },
+    ],
+    rewardCash: 260000,
+    rewardXp: 70,
+  },
+  {
+    title: '🚚 Đơn Tiệm Bánh Phố Cổ: Ngô & Sữa Bò',
+    requirements: [
+      { produceId: 'corn', qty: 3 },
+      { produceId: 'milk', qty: 2 },
+    ],
+    rewardCash: 420000,
+    rewardXp: 85,
+  },
+  {
+    title: '🚚 Đơn Khách VIP Đà Lạt: Dâu Tây & Bánh Kem',
+    requirements: [
+      { produceId: 'strawberry', qty: 2 },
+      { produceId: 'butter_bread', qty: 1 },
+    ],
+    rewardCash: 680000,
+    rewardXp: 110,
+  },
+  {
+    title: '🚚 Đơn Xuất Khẩu Đặc Sản: Cà Rốt & Len Mềm',
+    requirements: [
+      { produceId: 'carrot', qty: 3 },
+      { produceId: 'wool', qty: 1 },
+    ],
+    rewardCash: 490000,
+    rewardXp: 90,
+  },
+];
+
+export function getOrCreateTruckOrder(roomCode: string): TruckOrderState {
+  const code = roomCode.toUpperCase();
+  const existing = truckOrdersByRoom.get(code);
+  if (existing) return existing;
+  const tpl = TRUCK_ORDER_TEMPLATES[Math.floor(Math.random() * TRUCK_ORDER_TEMPLATES.length)];
+  const order: TruckOrderState = {
+    id: `truck-${Date.now()}`,
+    ...tpl,
+  };
+  truckOrdersByRoom.set(code, order);
+  return order;
+}
+
+export function fulfillTruckOrder(
+  roomCode: string,
+  role: CharacterRole
+): { ok: boolean; error?: string; rewardCash?: number; rewardXp?: number } {
+  const code = roomCode.toUpperCase();
+  const order = getOrCreateTruckOrder(code);
+
+  for (const req of order.requirements) {
+    const row = db
+      .prepare('SELECT quantity FROM farm_barn WHERE room_code = ? AND produce_id = ?')
+      .get(code, req.produceId) as { quantity: number } | undefined;
+    if (!row || Number(row.quantity) < req.qty) {
+      const name = ALL_PRODUCE_META[req.produceId]?.name || req.produceId;
+      return { ok: false, error: `Thiếu ${req.qty} ${name} trong Kho Nông Sản!` };
+    }
+  }
+
+  for (const req of order.requirements) {
+    db.prepare('UPDATE farm_barn SET quantity = quantity - ? WHERE room_code = ? AND produce_id = ?').run(
+      req.qty,
+      code,
+      req.produceId
+    );
+  }
+
+  const upgrades = getRoomUpgrades(code);
+  const craftMult = 1 + (upgrades.kitchen_craft - 1) * 0.1;
+  const finalCash = Math.round(order.rewardCash * craftMult);
+
+  db.prepare('UPDATE rooms SET shared_fund = shared_fund + ? WHERE code = ?').run(finalCash, code);
+  addRoomXp(code, order.rewardXp);
+  truckOrdersByRoom.delete(code); // Tạo đơn giao sỉ mới cho lượt tiếp theo
+
+  const player = db
+    .prepare('SELECT display_name FROM players WHERE room_code = ? AND role = ?')
+    .get(code, role) as { display_name: string } | undefined;
+  addChatMessage(
+    code,
+    role,
+    player?.display_name || (role === 'male' ? 'Anh Nam' : 'Chị Nữ'),
+    `đã hoàn thành ${order.title} nhận +${finalCash.toLocaleString('vi-VN')}đ & +${order.rewardXp} EXP! 🚚✨`,
+    'fund'
+  );
+
+  return { ok: true, rewardCash: finalCash, rewardXp: order.rewardXp };
 }
 
 export function getFarmState(roomCode: string): {

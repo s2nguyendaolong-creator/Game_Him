@@ -155,6 +155,51 @@ export const FARM_CRAFT_RECIPES: CraftRecipeUI[] = [
     baseSellPrice: 580000,
     ingredients: [{ produceId: 'wool', qty: 2 }],
   },
+  {
+    id: 'strawberry_juice',
+    name: 'Nước Ép Dâu Tây Tươi',
+    emoji: '🧃',
+    baseSellPrice: 360000,
+    ingredients: [{ produceId: 'strawberry', qty: 2 }],
+  },
+  {
+    id: 'cheese_corn',
+    name: 'Bắp Nướng Bơ Phô Mai',
+    emoji: '🧀',
+    baseSellPrice: 295000,
+    ingredients: [
+      { produceId: 'corn', qty: 2 },
+      { produceId: 'milk', qty: 1 },
+    ],
+  },
+  {
+    id: 'dried_grape',
+    name: 'Nho Mẫu Đơn Sấy VIP',
+    emoji: '🍇',
+    baseSellPrice: 780000,
+    ingredients: [{ produceId: 'shine_grape', qty: 2 }],
+  },
+  {
+    id: 'gift_basket',
+    name: 'Giỏ Quà Nông Sản Cao Cấp',
+    emoji: '🧺',
+    baseSellPrice: 380000,
+    ingredients: [
+      { produceId: 'carrot', qty: 2 },
+      { produceId: 'egg', qty: 2 },
+    ],
+  },
+  {
+    id: 'flower_cake_combo',
+    name: 'Hộp Quà Bánh Dâu & Nho VIP',
+    emoji: '🎀',
+    baseSellPrice: 720000,
+    ingredients: [
+      { produceId: 'strawberry', qty: 1 },
+      { produceId: 'shine_grape', qty: 1 },
+      { produceId: 'milk', qty: 1 },
+    ],
+  },
 ];
 
 export const PRODUCE_UI_MAP: Record<string, { name: string; emoji: string; baseSellPrice: number }> = {
