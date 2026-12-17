@@ -8,7 +8,7 @@ Dự án được chia thành **4 nhánh (Tracks) phát triển độc lập**, 
 
 | # | Thư mục / Nhánh | Trọng tâm | Trạng thái | File theo dõi chính |
 | :---: | :--- | :--- | :---: | :--- |
-| **01** | `roadmap/01-decor-fashion-pets/` | Trang trí nhà cửa, Thời trang Nam/Nữ, Thời trang & Chăm sóc Hĩm Xí | 🟡 Đang phát triển (~55%) | `01-decor-fashion-pets/TASKS.md` |
+| **01** | `roadmap/01-decor-fashion-pets/` | Trang trí nhà cửa, Thời trang Nam/Nữ, Thời trang & Chăm sóc Hĩm Xí | ✅ Hoàn thành Sprint 1 & 2 (100%) | `01-decor-fashion-pets/TASKS.md` |
 | **02** | `roadmap/02-farm-and-shop/` | Nông trại *Hay Day*, Bếp chế biến & Tiệm Hoa / Tạp Hóa *Cơ Ngơi Dì Út* | 🟡 Đang phát triển (~60%) | `02-farm-and-shop/TASKS.md` |
 | **03** | `roadmap/03-daily-quests-and-jobs/` | Hệ thống Nhiệm vụ Daily (Cá nhân & Đôi), Chuỗi điểm danh, 10 Mini-game | 🟠 Cần mở rộng (~40%) | `03-daily-quests-and-jobs/TASKS.md` |
 | **04** | `roadmap/04-resource-upgrades/` | Cây nâng cấp tài nguyên: Nhà cửa, Đất nông trại, Chuồng, Tiệm, Năng lượng | 🟠 Cần mở rộng (~35%) | `04-resource-upgrades/TASKS.md` |

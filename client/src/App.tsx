@@ -342,6 +342,9 @@ export default function App() {
                 sound.playPop();
                 socket.emit('furniture:move', { placementId, x, y });
               }}
+              onTransformFurniture={(placementId, scale, flipX) => {
+                socket.emit('furniture:transform', { placementId, scale, flipX });
+              }}
               onRemoveFurniture={(placementId) => {
                 sound.playPop();
                 socket.emit('furniture:remove', { placementId });
@@ -387,6 +390,28 @@ export default function App() {
                       sound.playWin();
                       triggerCoinJuice(`🎁 Rương Phòng Khách +${Math.round((res.reward || 500000) / 1000)}k!`, true);
                       showToast('🎁 Đã mở Rương Hoàn Thành Phòng Khách (+500.000đ Quỹ chung)!');
+                    }
+                  }
+                )
+              }
+              onSaveLayout={(slotKey, name) =>
+                socket.emit('house:save_layout', { slotKey, name }, (res: { ok: boolean; error?: string }) => {
+                  if (!res.ok) showToast(res.error || 'Không lưu được Layout!');
+                  else {
+                    sound.playPop();
+                    showToast(`💾 Đã lưu bố cục vào ô "${name}"!`);
+                  }
+                })
+              }
+              onLoadLayout={(slotKey) =>
+                socket.emit(
+                  'house:load_layout',
+                  { slotKey },
+                  (res: { ok: boolean; error?: string; name?: string }) => {
+                    if (!res.ok) showToast(res.error || 'Không nạp được Layout!');
+                    else {
+                      sound.playPerfect(1);
+                      showToast(`🏡 Đã đổi sang bố cục "${res.name}"!`);
                     }
                   }
                 )
@@ -725,6 +750,10 @@ export default function App() {
                 }
               )
             }
+            onChangePetAccessory={(petId, accessory) => {
+              socket.emit('pet:accessory', { petId, accessory });
+              showToast(`🎀 Đã đeo phụ kiện mới cho ${petId === 'him' ? 'Hĩm' : 'Xí'}!`);
+            }}
             onTriggerLuckyTest={() =>
               socket.emit('lucky:trigger_test', () => showToast('🍀 Đã gọi Sự Kiện May Mắn 12h!'))
             }

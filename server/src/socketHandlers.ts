@@ -8,6 +8,7 @@ import type {
   JobCompleteResponse,
   JoinRoomPayload,
   MainShopModel,
+  PetAccessoryId,
   PetActionAnimationEvent,
   PetId,
   RenovationSlotId,
@@ -56,10 +57,14 @@ import {
   ensureDefaultHouse,
   expandHouse,
   getRoomState,
+  loadRoomLayoutPreset,
   moveFurniturePlacement,
   patPet,
   removeFurniturePlacement,
   roomExists,
+  saveRoomLayoutPreset,
+  transformFurniturePlacement,
+  updatePetAccessory,
   updatePlayerDisplayName,
   updatePlayerOutfit,
   updatePlayerPosition,
@@ -327,6 +332,63 @@ export function registerSocketHandlers(io: Server): void {
         const session = socketSessions.get(socket.id);
         if (!session) return;
         const result = claimLivingRenovationChest(session.roomCode, session.role);
+        const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
+        if (state) io.to(session.roomCode).emit('room:state', state);
+        ack?.(result);
+      }
+    );
+
+    socket.on(
+      'pet:accessory',
+      (payload: { petId: PetId; accessory: PetAccessoryId }) => {
+        const session = socketSessions.get(socket.id);
+        if (!session) return;
+        updatePetAccessory(session.roomCode, payload.petId, payload.accessory);
+        const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
+        if (state) io.to(session.roomCode).emit('room:state', state);
+      }
+    );
+
+    socket.on(
+      'furniture:transform',
+      (payload: { placementId: string; scale?: number; flipX?: boolean }) => {
+        const session = socketSessions.get(socket.id);
+        if (!session) return;
+        transformFurniturePlacement(
+          session.roomCode,
+          payload.placementId,
+          payload.scale,
+          payload.flipX
+        );
+        const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
+        if (state) io.to(session.roomCode).emit('room:state', state);
+      }
+    );
+
+    socket.on(
+      'house:save_layout',
+      (
+        payload: { slotKey: string; name: string },
+        ack?: (res: { ok: boolean; error?: string }) => void
+      ) => {
+        const session = socketSessions.get(socket.id);
+        if (!session) return;
+        const result = saveRoomLayoutPreset(session.roomCode, payload.slotKey, payload.name);
+        const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
+        if (state) io.to(session.roomCode).emit('room:state', state);
+        ack?.(result);
+      }
+    );
+
+    socket.on(
+      'house:load_layout',
+      (
+        payload: { slotKey: string },
+        ack?: (res: { ok: boolean; error?: string; name?: string }) => void
+      ) => {
+        const session = socketSessions.get(socket.id);
+        if (!session) return;
+        const result = loadRoomLayoutPreset(session.roomCode, payload.slotKey);
         const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
         if (state) io.to(session.roomCode).emit('room:state', state);
         ack?.(result);

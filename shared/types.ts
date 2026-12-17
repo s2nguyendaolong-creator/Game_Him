@@ -46,6 +46,8 @@ export interface PlayerState {
 
 export type PetHealthStatus = 'healthy' | 'stressed' | 'anorexia' | 'sick';
 
+export type PetAccessoryId = 'none' | 'bell' | 'scarf' | 'bow' | 'crown';
+
 export interface PetState {
   id: PetId;
   name: string;
@@ -59,6 +61,7 @@ export interface PetState {
   nextVetCost: number; // Chi phí chữa bệnh hiện tại trừ vào Quỹ chung
   playInviteBy: CharacterRole | null; // Nếu 1 người vừa gọi chơi cùng, chờ người kia bấm xác nhận
   playInviteExpiresAt: number;
+  accessory: PetAccessoryId; // Phụ kiện thời trang đồng bộ Cloud Save
   pos: Position;
   facing: 'left' | 'right';
   action: 'idle' | 'walk' | 'happy' | 'sleep';
@@ -87,6 +90,8 @@ export interface FurniturePlacement {
   furnitureId: string;
   x: number;
   y: number;
+  scale?: number; // 0.8 | 1 | 1.25
+  flipX?: boolean;
 }
 
 export interface ChatMessage {
@@ -155,10 +160,17 @@ export interface FarmBarnItem {
 
 export type RenovationSlotId = 'wall' | 'floor' | 'curtain' | 'sofa' | 'rug_table' | 'pet_bed';
 
+export interface SavedRoomLayout {
+  name: string;
+  styles: Partial<Record<RenovationSlotId, string>>;
+  furniture: { furnitureId: string; x: number; y: number; scale?: number; flipX?: boolean }[];
+}
+
 export interface RoomRenovationState {
   styles: Partial<Record<RenovationSlotId, string>>;
   ownedStyles: string[]; // dạng "sofa:pink", "wall:mint"...
   livingChestClaimed: boolean;
+  savedLayouts?: Record<string, SavedRoomLayout>; // 'slot1' | 'slot2' | 'slot3'
 }
 
 export interface RoomState {
@@ -167,6 +179,7 @@ export interface RoomState {
   sharedFund: number; // Quỹ chung mua nhà / cửa hàng / nuôi Hĩm Xí
   houseLevel: number;
   renovation: RoomRenovationState;
+  activeFurnitureSets: string[]; // Các Bộ Nội Thất Theo Set đang kích hoạt buff thực tế!
   mainShopModel: MainShopModel | null; // Mô hình kinh doanh chính: Bán Hoa hoặc Bán Tạp Hóa
   shopInventory: ShopInventoryItem[]; // Kho hàng đã nhập về để bán (kèm giá thị trường & độ tươi)
   shopCustomers: ShopCustomerState[]; // Sổ Khách Quen & Độ Thân Thiết

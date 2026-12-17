@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Check, ChevronLeft, ChevronRight, Droplets, Expand, Gift, Hammer, Lock, ShieldCheck, Shirt, Sparkles, Trash2, Utensils, X } from 'lucide-react';
+import { Camera, Check, ChevronLeft, ChevronRight, Droplets, Expand, FlipHorizontal2, Gift, Hammer, Lock, ShieldCheck, Shirt, Sparkles, Trash2, Utensils, X } from 'lucide-react';
 import type { CharacterRole, HeartBurstEvent, PetActionAnimationEvent, PetId, RenovationSlotId, RoomState } from '../../../shared/types';
 import { FURNITURE_CATALOG } from '../data/furnitureCatalog';
 import { HOUSE_EXPANSION_PLANS } from '../data/houseExpansions';
@@ -34,9 +34,12 @@ interface HomeSceneProps {
   onOpenPetCare: () => void;
   onBuyFurniture: (furnitureId: string, x: number, y: number) => void;
   onMoveFurniture: (placementId: string, x: number, y: number) => void;
+  onTransformFurniture: (placementId: string, scale?: number, flipX?: boolean) => void;
   onRemoveFurniture: (placementId: string) => void;
   onRenovateRoom: (slotId: RenovationSlotId, styleId: string, price: number, label: string) => void;
   onClaimLivingChest: () => void;
+  onSaveLayout: (slotKey: string, name: string) => void;
+  onLoadLayout: (slotKey: string) => void;
 }
 
 const WORLD_WIDTH = 980;
@@ -56,9 +59,12 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
   onOpenPetCare,
   onBuyFurniture,
   onMoveFurniture,
+  onTransformFurniture,
   onRemoveFurniture,
   onRenovateRoom,
   onClaimLivingChest,
+  onSaveLayout,
+  onLoadLayout,
 }) => {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const dragStateRef = useRef({ active: false, startX: 0, startScrollLeft: 0, moved: false });
@@ -70,6 +76,9 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
   const [activeSlotId, setActiveSlotId] = useState<RenovationSlotId>('sofa');
   const [previewStyles, setPreviewStyles] = useState<Partial<Record<RenovationSlotId, string>>>({});
   const [makeoverFx, setMakeoverFx] = useState<{ id: number; x: number; y: number } | null>(null);
+  const [photoMode, setPhotoMode] = useState(false);
+  const [interactMsg, setInteractMsg] = useState<string | null>(null);
+  const bgmIndexRef = useRef(0);
   const [timeMode, setTimeMode] = useState<TimeOfDayMode>(() => loadTimeOfDayMode());
   const [, setTimeTick] = useState(0);
   const [petAcc, setPetAcc] = useState<Record<PetId, PetAccessoryId>>(() => loadPetAccessories());
@@ -201,12 +210,13 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
 
   return (
     <div className="relative flex-1 w-full overflow-hidden flex flex-col bg-[#f5eadc]">
-      {/* Thanh trạng thái Hĩm & Xí cố định phía trên (bấm để mở ngay Chăm Sóc Pet) */}
-      <div className="absolute top-2.5 left-2.5 right-2.5 z-20 flex items-center justify-between gap-2 pointer-events-none">
+      {/* Thanh trạng thái Hĩm & Xí cố định phía trên (ẩn khi Chụp Ảnh Kỷ Niệm) */}
+      {!photoMode && (
+      <div className="absolute top-2.5 left-2.5 right-2.5 z-20 flex items-center justify-between gap-1.5 pointer-events-none">
         <button
           type="button"
           onClick={onOpenPetCare}
-          className={`pointer-events-auto bg-[#fffaf2]/92 backdrop-blur-xs border-2 rounded-full px-3 py-1 shadow-xs flex items-center gap-1.5 text-[11px] font-extrabold active:scale-95 transition ${
+          className={`pointer-events-auto bg-[#fffaf2]/92 backdrop-blur-xs border-2 rounded-full px-2.5 py-1 shadow-xs flex items-center gap-1 text-[10.5px] font-extrabold active:scale-95 transition ${
             him.healthStatus === 'sick'
               ? 'border-red-400 text-red-700 animate-pulse'
               : 'border-[#e4cfba] text-[#6b5244]'
@@ -218,19 +228,34 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
             <span>{him.healthStatus === 'sick' ? '🤒' : '⚠️'}</span>
           )}
         </button>
-        <button
-          type="button"
-          onClick={handleCycleTime}
-          title="Đổi khung giờ Sáng / Chiều / Tối (đang ở chế độ Tự động hoặc Thủ công)"
-          className="pointer-events-auto bg-[#fffaf2]/92 backdrop-blur-xs border-2 border-[#e4cfba] rounded-full px-2.5 py-1 shadow-xs flex items-center gap-1 text-[10px] font-black text-[#6b5244] active:scale-95 transition"
-        >
-          <span>{timeBadge.emoji}</span>
-          <span>{timeMode === 'auto' ? timeBadge.label : `${timeBadge.label}*`}</span>
-        </button>
+        <div className="pointer-events-auto flex items-center gap-1">
+          <button
+            type="button"
+            onClick={handleCycleTime}
+            title="Đổi khung giờ Sáng / Chiều / Tối"
+            className="bg-[#fffaf2]/92 backdrop-blur-xs border-2 border-[#e4cfba] rounded-full px-2 py-1 shadow-xs flex items-center gap-1 text-[10px] font-black text-[#6b5244] active:scale-95 transition"
+          >
+            <span>{timeBadge.emoji}</span>
+            <span>{timeMode === 'auto' ? timeBadge.label : `${timeBadge.label}*`}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              sound.playPop();
+              setRenovateOpen(false);
+              setMovingFurnitureId(null);
+              setPhotoMode(true);
+            }}
+            title="Chế độ Chụp Ảnh Kỷ Niệm"
+            className="p-1.5 rounded-full bg-[#fffaf2]/92 border-2 border-[#e4cfba] text-[#6b5244] shadow-xs active:scale-95 transition"
+          >
+            <Camera className="w-3.5 h-3.5" />
+          </button>
+        </div>
         <button
           type="button"
           onClick={onOpenPetCare}
-          className={`pointer-events-auto bg-[#fffaf2]/92 backdrop-blur-xs border-2 rounded-full px-3 py-1 shadow-xs flex items-center gap-1.5 text-[11px] font-extrabold active:scale-95 transition ${
+          className={`pointer-events-auto bg-[#fffaf2]/92 backdrop-blur-xs border-2 rounded-full px-2.5 py-1 shadow-xs flex items-center gap-1 text-[10.5px] font-extrabold active:scale-95 transition ${
             xi.healthStatus === 'sick'
               ? 'border-red-400 text-red-700 animate-pulse'
               : 'border-[#e4cfba] text-[#6b5244]'
@@ -243,6 +268,37 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
           )}
         </button>
       </div>
+      )}
+
+      {/* Khung Polaroid Chế Độ Chụp Ảnh Kỷ Niệm */}
+      {photoMode && (
+        <div className="absolute inset-0 z-40 pointer-events-none border-[10px] border-white/95 shadow-inner flex flex-col justify-between p-3">
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => setPhotoMode(false)}
+              className="pointer-events-auto px-3 py-1 rounded-full bg-stone-900/75 text-white text-[11px] font-black shadow-md active:scale-95"
+            >
+              ✕ Thoát chụp ảnh
+            </button>
+          </div>
+          <div className="bg-white/95 rounded-2xl px-4 py-2 text-center shadow-md border border-amber-100">
+            <div className="text-xs font-black text-[#5c4538]">
+              🏡 {room.houseName} • {male.displayName} ❤️ {female.displayName}
+            </div>
+            <div className="text-[10px] font-bold text-[#8c705f]">
+              Hĩm & Xí • {new Date().toLocaleDateString('vi-VN')} (Chụp màn hình điện thoại để lưu ảnh nhé 📸)
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Bong bóng tương tác nội thất */}
+      {interactMsg && (
+        <div className="absolute top-14 left-1/2 -translate-x-1/2 z-40 px-3.5 py-1.5 rounded-full bg-[#fffaf2]/95 border-2 border-amber-300 text-[#5c4538] text-xs font-black shadow-md pointer-events-none">
+          {interactMsg}
+        </div>
+      )}
 
       {/* Nút điều hướng camera trái/phải nhanh */}
       <button
@@ -369,9 +425,55 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
                 }`}
                 title={`${meta.name} (Chạm để di chuyển)`}
               >
-                {isMoving && (
-                  <div className="mb-0.5 flex items-center gap-1 bg-stone-900/90 text-white px-2 py-0.5 rounded-full text-[9px] font-black whitespace-nowrap">
-                    <span>Chạm sàn để đặt</span>
+                {isMoving && !photoMode && (
+                  <div className="mb-0.5 flex items-center gap-1 bg-stone-900/92 text-white px-2 py-1 rounded-full text-[9px] font-black whitespace-nowrap shadow-md">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        sound.playPop();
+                        if (placement.furnitureId === 'music_box') {
+                          const themes = ['home', 'shop', 'farm', 'minigame'] as const;
+                          bgmIndexRef.current = (bgmIndexRef.current + 1) % themes.length;
+                          sound.setBgmTheme(themes[bgmIndexRef.current]);
+                          setInteractMsg('📻 Đã đổi giai điệu đĩa than cực chill! 🎵');
+                        } else {
+                          onMove(clampX(placement.x), clampY(placement.y + 4));
+                          setInteractMsg(`✨ Thư giãn cùng ${meta.name}!`);
+                        }
+                        setMovingFurnitureId(null);
+                        window.setTimeout(() => setInteractMsg(null), 2200);
+                      }}
+                      className="px-1.5 py-0.5 rounded-full bg-amber-400 text-amber-950"
+                      title="Tương tác với món đồ"
+                    >
+                      ✨
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        sound.playPop();
+                        onTransformFurniture(placement.id, undefined, !placement.flipX);
+                      }}
+                      className="p-0.5 hover:text-amber-300"
+                      title="Lật trái/phải"
+                    >
+                      <FlipHorizontal2 className="w-3 h-3" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        sound.playPop();
+                        const nextScale = Number(placement.scale || 1) >= 1.2 ? 0.85 : Number(placement.scale || 1) + 0.15;
+                        onTransformFurniture(placement.id, Number(nextScale.toFixed(2)), undefined);
+                      }}
+                      className="px-1 hover:text-amber-300"
+                      title="Đổi kích thước"
+                    >
+                      ±
+                    </button>
                     <button
                       type="button"
                       onClick={(e) => {
@@ -386,7 +488,13 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
                     </button>
                   </div>
                 )}
-                <AdorableFurnitureSprite furnitureId={placement.furnitureId} size={90} />
+                <div
+                  style={{
+                    transform: `${placement.flipX ? 'scaleX(-1)' : ''} scale(${placement.scale || 1})`,
+                  }}
+                >
+                  <AdorableFurnitureSprite furnitureId={placement.furnitureId} size={90} />
+                </div>
               </div>
             );
           })}
@@ -576,7 +684,7 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
               <HimCorgiSprite
                 size={60}
                 facing={him.facing}
-                accessory={petAcc.him}
+                accessory={him.accessory || petAcc.him}
                 mood={
                   (him.healthStatus === 'sick' || him.healthStatus === 'anorexia'
                     ? 'sick'
@@ -675,7 +783,7 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
               <XiPoodleSprite
                 size={54}
                 facing={xi.facing}
-                accessory={petAcc.xi}
+                accessory={xi.accessory || petAcc.xi}
                 mood={
                   (xi.healthStatus === 'sick' || xi.healthStatus === 'anorexia'
                     ? 'sick'
@@ -727,8 +835,8 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
         </div>
       </div>
 
-      {/* Cụm nút nổi cố định góc dưới (ẩn đi khi đang mở thanh Cải Tạo Homescapes) */}
-      {!renovateOpen && (
+      {/* Cụm nút nổi cố định góc dưới (ẩn đi khi đang mở thanh Cải Tạo hoặc Chụp Ảnh) */}
+      {!renovateOpen && !photoMode && (
         <div className="absolute left-2 right-2 bottom-8 z-30 flex items-center justify-between gap-1 pointer-events-none">
           <div className="pointer-events-auto flex items-center gap-1">
             <button
@@ -931,6 +1039,44 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
                     >
                       {isApplied ? '✓ Đang dùng' : isOwned ? 'Dùng ngay' : `Mua ${opt.price / 1000}k`}
                     </button>
+                  </div>
+                );
+              })}
+            </div>
+            {/* 3 Ô Lưu & Nạp nhanh Layout phòng (Ngày thường / Tết / Noel) */}
+            <div className="pt-1 border-t border-[#efe2d2] flex items-center justify-between gap-1">
+              {[
+                { key: 'slot1', label: '🏡 Thường' },
+                { key: 'slot2', label: '🌺 Tết' },
+                { key: 'slot3', label: '🎄 Noel' },
+              ].map((preset) => {
+                const hasSaved = Boolean(room.renovation?.savedLayouts?.[preset.key]);
+                return (
+                  <div
+                    key={preset.key}
+                    className="flex-1 flex items-center justify-between gap-1 px-2 py-1 rounded-xl bg-white border border-[#e6d5c1] text-[9.5px] font-black"
+                  >
+                    <span className="truncate text-[#5c4538]">{preset.label}</span>
+                    <div className="flex gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => onSaveLayout(preset.key, preset.label)}
+                        className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 hover:bg-amber-200"
+                        title="Lưu bố cục hiện tại"
+                      >
+                        Lưu
+                      </button>
+                      {hasSaved && (
+                        <button
+                          type="button"
+                          onClick={() => onLoadLayout(preset.key)}
+                          className="px-1.5 py-0.5 rounded bg-emerald-500 text-white hover:bg-emerald-600"
+                          title="Áp dụng bố cục đã lưu"
+                        >
+                          Dùng
+                        </button>
+                      )}
+                    </div>
                   </div>
                 );
               })}

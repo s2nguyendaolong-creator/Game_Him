@@ -81,11 +81,11 @@ export const FASHION_SHOP_ITEMS: FashionShopItem[] = [
     price: 160000,
     primaryColor: '#a7c9a0',
     accentColor: '#facc15',
-    onlyRole: 'male',
     sprites: {
       male: '/outfits/male_career_florist.png',
+      female: '/outfits/female_career_florist.png',
     },
-    desc: 'Tạp dề xanh sage, mũ rơm & bó hướng dương tươi',
+    desc: 'Tạp dề xanh sage, mũ rơm & bó hoa tươi rực rỡ',
   },
 
   // ===== 3. BỘ SƯU TẬP MÙA LỄ HỘI =====
@@ -118,6 +118,21 @@ export const FASHION_SHOP_ITEMS: FashionShopItem[] = [
       female: '/outfits/female_fest_noel.png',
     },
     desc: 'Áo choàng Noel đỏ viền bông trắng & mũ Giáng Sinh',
+  },
+  {
+    id: 'fest_beach',
+    name: 'Đồ Đi Biển Mùa Hè Nắng Vàng',
+    emoji: '🏖️',
+    collection: 'festival',
+    slot: 'themeSet',
+    price: 185000,
+    primaryColor: '#38bdf8',
+    accentColor: '#fde047',
+    sprites: {
+      male: '/outfits/male_fest_beach.png',
+      female: '/outfits/female_fest_beach.png',
+    },
+    desc: 'Nam sơ mi Hawaii mát mẻ • Nữ váy vàng mũ cói dạo biển',
   },
 ];
 

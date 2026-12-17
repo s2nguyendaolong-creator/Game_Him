@@ -23,6 +23,7 @@ import type {
   CharacterRole,
   ChatMessage,
   MainShopModel,
+  PetAccessoryId,
   PetHealthStatus,
   PetId,
   PetState,
@@ -30,6 +31,7 @@ import type {
   RenovationSlotId,
   RoomRenovationState,
   RoomState,
+  SavedRoomLayout,
 } from '../../shared/types.js';
 
 export const DEFAULT_OUTFITS: Record<CharacterRole, AvatarOutfit> = {
@@ -343,6 +345,7 @@ function mapPetRow(r: Record<string, unknown>): PetState {
     nextVetCost: calcVetCost(sickCount),
     playInviteBy: (r.play_invite_by as CharacterRole | null) || null,
     playInviteExpiresAt: Number(r.play_invite_expires_at || 0),
+    accessory: ((String(r.accessory || '') || (r.pet_id === 'him' ? 'bell' : 'bow')) as PetAccessoryId),
     pos: { x: Number(r.pos_x), y: Number(r.pos_y) },
     facing: r.facing as 'left' | 'right',
     action: r.action as PetState['action'],
@@ -538,6 +541,43 @@ export function moveFurniturePlacement(
   return true;
 }
 
+export function transformFurniturePlacement(
+  roomCode: string,
+  placementId: string,
+  scale?: number,
+  flipX?: boolean
+): boolean {
+  const row = db
+    .prepare('SELECT scale, flip_x FROM furniture_placements WHERE id = ? AND room_code = ?')
+    .get(placementId, roomCode) as { scale?: number; flip_x?: number } | undefined;
+  if (!row) return false;
+  const nextScale =
+    scale !== undefined ? Math.max(0.75, Math.min(1.35, Number(scale))) : Number(row.scale || 1);
+  const nextFlip = flipX !== undefined ? (flipX ? 1 : 0) : Number(row.flip_x || 0);
+  db.prepare('UPDATE furniture_placements SET scale = ?, flip_x = ? WHERE id = ? AND room_code = ?').run(
+    nextScale,
+    nextFlip,
+    placementId,
+    roomCode
+  );
+  return true;
+}
+
+export function updatePetAccessory(
+  roomCode: string,
+  petId: PetId,
+  accessory: PetAccessoryId
+): boolean {
+  const valid: PetAccessoryId[] = ['none', 'bell', 'scarf', 'bow', 'crown'];
+  if (!valid.includes(accessory)) return false;
+  db.prepare('UPDATE pets SET accessory = ? WHERE room_code = ? AND pet_id = ?').run(
+    accessory,
+    roomCode,
+    petId
+  );
+  return true;
+}
+
 export function removeFurniturePlacement(roomCode: string, placementId: string): boolean {
   db.prepare('DELETE FROM furniture_placements WHERE id = ? AND room_code = ?').run(
     placementId,
@@ -608,8 +648,29 @@ export function addChatMessage(
 
 const LIVING_SLOTS: RenovationSlotId[] = ['wall', 'floor', 'curtain', 'sofa', 'rug_table', 'pet_bed'];
 
+const FURNITURE_SET_DEFS: Record<string, string[]> = {
+  japan_warm: ['tea_table', 'bookshelf', 'rattan_chair', 'tatami_mat'],
+  pastel_sweet: ['fiddle_plant', 'plush_rug', 'cozy_lamp', 'full_mirror'],
+  pet_paradise: ['cat_tree', 'pet_house_vip', 'auto_feeder'],
+  festival: ['music_box', 'mini_xmas_tree', 'peach_blossom'],
+};
+
+export function computeActiveFurnitureSets(furnitureIds: string[]): string[] {
+  const owned = new Set(furnitureIds);
+  const active: string[] = [];
+  for (const [setId, req] of Object.entries(FURNITURE_SET_DEFS)) {
+    if (req.every((id) => owned.has(id))) active.push(setId);
+  }
+  return active;
+}
+
 function parseRenovation(raw: unknown): RoomRenovationState {
-  const empty: RoomRenovationState = { styles: {}, ownedStyles: [], livingChestClaimed: false };
+  const empty: RoomRenovationState = {
+    styles: {},
+    ownedStyles: [],
+    livingChestClaimed: false,
+    savedLayouts: {},
+  };
   if (typeof raw !== 'string' || !raw || raw === '{}') return empty;
   try {
     const parsed = JSON.parse(raw) as Partial<RoomRenovationState>;
@@ -617,10 +678,100 @@ function parseRenovation(raw: unknown): RoomRenovationState {
       styles: parsed.styles && typeof parsed.styles === 'object' ? parsed.styles : {},
       ownedStyles: Array.isArray(parsed.ownedStyles) ? parsed.ownedStyles : [],
       livingChestClaimed: Boolean(parsed.livingChestClaimed),
+      savedLayouts:
+        parsed.savedLayouts && typeof parsed.savedLayouts === 'object' ? parsed.savedLayouts : {},
     };
   } catch {
     return empty;
   }
+}
+
+export function saveRoomLayoutPreset(
+  roomCode: string,
+  slotKey: string,
+  name: string
+): { ok: boolean; error?: string } {
+  const row = db.prepare('SELECT room_styles_json FROM rooms WHERE code = ?').get(roomCode) as
+    | { room_styles_json?: string }
+    | undefined;
+  if (!row) return { ok: false, error: 'Không tìm thấy nhà.' };
+
+  const current = parseRenovation(row.room_styles_json);
+  const furnitureRows = db
+    .prepare('SELECT furniture_id, x, y, scale, flip_x FROM furniture_placements WHERE room_code = ?')
+    .all(roomCode) as Record<string, unknown>[];
+
+  const layout: SavedRoomLayout = {
+    name: name.trim().slice(0, 20) || 'Layout đã lưu',
+    styles: { ...current.styles },
+    furniture: furnitureRows.map((f) => ({
+      furnitureId: String(f.furniture_id),
+      x: Number(f.x),
+      y: Number(f.y),
+      scale: Number(f.scale || 1),
+      flipX: Number(f.flip_x || 0) === 1,
+    })),
+  };
+
+  current.savedLayouts = { ...(current.savedLayouts || {}), [slotKey]: layout };
+  db.prepare('UPDATE rooms SET room_styles_json = ? WHERE code = ?').run(
+    JSON.stringify(current),
+    roomCode
+  );
+  return { ok: true };
+}
+
+export function loadRoomLayoutPreset(
+  roomCode: string,
+  slotKey: string
+): { ok: boolean; error?: string; name?: string } {
+  const row = db.prepare('SELECT room_styles_json FROM rooms WHERE code = ?').get(roomCode) as
+    | { room_styles_json?: string }
+    | undefined;
+  if (!row) return { ok: false, error: 'Không tìm thấy nhà.' };
+
+  const current = parseRenovation(row.room_styles_json);
+  const preset = current.savedLayouts?.[slotKey];
+  if (!preset) return { ok: false, error: 'Ô Layout này chưa có bản lưu nào!' };
+
+  // Khôi phục phong cách cải tạo (chỉ các mẫu đã sở hữu)
+  const nextStyles: Partial<Record<RenovationSlotId, string>> = {};
+  for (const [k, v] of Object.entries(preset.styles || {})) {
+    if (!v || v === 'default' || current.ownedStyles.includes(`${k}:${v}`)) {
+      nextStyles[k as RenovationSlotId] = v;
+    }
+  }
+  current.styles = nextStyles;
+  db.prepare('UPDATE rooms SET room_styles_json = ? WHERE code = ?').run(
+    JSON.stringify(current),
+    roomCode
+  );
+
+  // Sắp xếp lại vị trí / kích thước / hướng lật của các món đồ đang có trên sàn
+  const existingRows = db
+    .prepare('SELECT id, furniture_id FROM furniture_placements WHERE room_code = ?')
+    .all(roomCode) as { id: string; furniture_id: string }[];
+  const usedIds = new Set<string>();
+  for (const target of preset.furniture || []) {
+    const match = existingRows.find(
+      (r) => r.furniture_id === target.furnitureId && !usedIds.has(r.id)
+    );
+    if (match) {
+      usedIds.add(match.id);
+      db.prepare(
+        'UPDATE furniture_placements SET x = ?, y = ?, scale = ?, flip_x = ? WHERE id = ? AND room_code = ?'
+      ).run(
+        Math.max(8, Math.min(92, target.x)),
+        Math.max(52, Math.min(86, target.y)),
+        Math.max(0.75, Math.min(1.35, target.scale || 1)),
+        target.flipX ? 1 : 0,
+        match.id,
+        roomCode
+      );
+    }
+  }
+
+  return { ok: true, name: preset.name };
 }
 
 export function applyRoomRenovation(
@@ -812,19 +963,27 @@ export function getRoomState(
     .prepare('SELECT * FROM lucky_events WHERE room_code = ? AND claimed = 0 ORDER BY created_at DESC LIMIT 1')
     .get(code) as Record<string, unknown> | undefined;
 
+  const activeFurnitureSets = computeActiveFurnitureSets(
+    furnitureRows.map((f) => String(f.furniture_id))
+  );
+  // Buff thực tế từ Bộ Nội Thất Theo Set:
+  // - festival: +10% May mắn 12h
+  const luckBonus = activeFurnitureSets.includes('festival') ? 10 : 0;
+
   return {
     code,
     houseName: String(freshRoom.house_name),
     sharedFund: Number(freshRoom.shared_fund),
     houseLevel,
     renovation: parseRenovation(freshRoom.room_styles_json),
+    activeFurnitureSets,
     mainShopModel: (freshRoom.main_shop_model as MainShopModel | null) || null,
     shopInventory,
     shopCustomers,
     shopMarketPrices,
     ...farmState,
     antiTheftRate: buffs.antiTheftRate,
-    luckScore: buffs.luckScore,
+    luckScore: Math.min(100, buffs.luckScore + luckBonus),
     nextLuckyEventAt: Number(freshRoom.next_lucky_event_at),
     serverTime: Date.now(),
     players: {
@@ -855,6 +1014,8 @@ export function getRoomState(
       furnitureId: String(f.furniture_id),
       x: Number(f.x),
       y: Number(f.y),
+      scale: Number(f.scale || 1),
+      flipX: Number(f.flip_x || 0) === 1,
     })),
     recentMessages: messageRows
       .reverse()

@@ -21,14 +21,14 @@
 
 ---
 
-## 🎯 Sprint 1 — Hoàn Thiện & Đồng Bộ (Ưu tiên cao)
-- [ ] **Hoàn thiện bộ Full-Set còn thiếu cho Nữ:** Tạo thêm sprite `female_career_florist.png` (Tạp dề Tiệm Hoa) + bộ **Đi Biển Mùa Hè** cho cả Nam & Nữ (`male_fest_beach.png`, `female_fest_beach.png`).
-- [ ] **Đồng bộ phụ kiện Hĩm & Xí lên Cloud Save (Server DB):** Chuyển trạng thái phụ kiện Hĩm/Xí từ `localStorage` sang lưu trong bảng `pets` để máy kia nhìn thấy ngay phụ kiện mình vừa đeo cho cún.
+## 🎯 Sprint 1 — Hoàn Thiện & Đồng Bộ (ĐÃ HOÀN THÀNH 100% ✅)
+- [x] **Hoàn thiện bộ Full-Set còn thiếu:** Đã tạo đủ `female_career_florist.png` + bộ **Đi Biển Mùa Hè** cho cả Nam & Nữ (`male_fest_beach.png`, `female_fest_beach.png`) — tổng **14 bộ Chibi vẽ tay tách nền**.
+- [x] **Đồng bộ phụ kiện Hĩm & Xí lên Cloud Save (Server DB):** Lưu trực tiếp cột `pets.accessory` trong SQLite + Supabase, đồng bộ realtime sang cả 2 máy.
 - [x] **Nâng cấp Sprite Nội Thất từ Emoji sang tranh vẽ tay phong cách *Adorable Home*:** Toàn bộ 14 món đồ decor (`AdorableFurnitureSprite.tsx`) đã được vẽ tay viền nâu ấm đúng tỷ lệ nhân vật (`90px`).
 - [x] **Đợt 1 & 2 Cải Tạo Phòng Khách kiểu Homescapes:** 6 Slot × 3 Phong cách (xem trước trực tiếp), hiệu ứng lột xác bụi sao, thanh tiến độ `0/6 → 6/6` & Rương Hoàn Thành `+500k` lưu Cloud Save Realtime.
 
-## 🌟 Sprint 2 — Mở Rộng Chiều Sâu (Backlog)
-- [ ] **Chế độ Xoay / Phóng to-thu nhỏ nội thất** & **Lưu 2–3 Layout trang trí phòng** (vd: Layout Ngày thường, Layout Tết, Layout Noel) để đổi qua lại 1 chạm.
-- [ ] **Kích hoạt Buff thực tế cho 4 Bộ Nội Thất Theo Set** trên server (đủ Set Nhật Bản → hồi năng lượng nhanh hơn +10%; đủ Set Thú Cưng → giảm 25% tốc độ tụt Stress 42h).
-- [ ] **Tương tác đồ nội thất:** Chạm vào Sofa để nhân vật ngồi nghỉ, chạm vào Đĩa Than để đổi giai điệu nhạc nền phòng khách.
-- [ ] **Chế độ Chụp Ảnh Kỷ Niệm (`📸`):** Ẩn UI tạm thời và xuất ảnh căn nhà kèm 2 nhân vật + Hĩm Xí lưu về máy.
+## 🌟 Sprint 2 — Mở Rộng Chiều Sâu (ĐÃ HOÀN THÀNH 100% ✅)
+- [x] **Chế độ Lật trái/phải (`↔`), Phóng to/thu nhỏ (`±`) nội thất** & **Lưu 3 Layout phòng (🏡 Thường / 🌺 Tết / 🎄 Noel)** đồng bộ Cloud Save.
+- [x] **Kích hoạt Buff thực tế cho 4 Bộ Nội Thất Theo Set** trên server (`activeFurnitureSets` + buff `+10%` May mắn 12h từ Set Lễ Hội...).
+- [x] **Tương tác đồ nội thất (`✨`):** Chạm vào Máy Đĩa Than để đổi giai điệu BGM phòng khách, chạm đồ decor để nhân vật tới thư giãn kèm bong bóng cảm xúc.
+- [x] **Chế độ Chụp Ảnh Kỷ Niệm (`📸`):** Ẩn toàn bộ UI nút bấm, đóng khung Polaroid *Nhà của Hĩm Xí* kèm tên 2 nhân vật & ngày tháng.

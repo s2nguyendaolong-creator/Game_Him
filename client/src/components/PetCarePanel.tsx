@@ -17,6 +17,7 @@ interface PetCarePanelProps {
   onCarePet: (petId: PetId, itemId: string, payFrom: 'shared' | 'wallet') => void;
   onPlayTogether: (petId: PetId) => void;
   onVetTreat: (petId: PetId) => void;
+  onChangePetAccessory: (petId: PetId, accessory: PetAccessoryId) => void;
   onTriggerLuckyTest: () => void;
   onSimulateStressTest: (petId: PetId) => void;
 }
@@ -56,6 +57,7 @@ export const PetCarePanel: React.FC<PetCarePanelProps> = ({
   onCarePet,
   onPlayTogether,
   onVetTreat,
+  onChangePetAccessory,
   onTriggerLuckyTest,
   onSimulateStressTest,
 }) => {
@@ -252,7 +254,7 @@ export const PetCarePanel: React.FC<PetCarePanelProps> = ({
         </div>
         <div className="flex gap-1.5 overflow-x-auto pb-0.5">
           {PET_ACCESSORIES.map((acc) => {
-            const active = petAcc[pet.id] === acc.id;
+            const active = (pet.accessory || petAcc[pet.id]) === acc.id;
             return (
               <button
                 key={acc.id}
@@ -260,6 +262,7 @@ export const PetCarePanel: React.FC<PetCarePanelProps> = ({
                 onClick={() => {
                   sound.playPop();
                   setPetAcc(setPetAccessory(pet.id, acc.id));
+                  onChangePetAccessory(pet.id, acc.id);
                 }}
                 className={`px-2.5 py-1.5 rounded-2xl border-2 text-[10.5px] font-black shrink-0 flex items-center gap-1 transition active:scale-95 ${
                   active
