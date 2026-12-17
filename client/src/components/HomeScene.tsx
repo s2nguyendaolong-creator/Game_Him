@@ -234,7 +234,7 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
   };
 
   return (
-    <div className="relative flex-1 w-full overflow-hidden flex flex-col bg-[#f5eadc]">
+    <div className="relative z-0 isolate flex-1 w-full overflow-hidden flex flex-col bg-[#f5eadc]">
       {/* Thanh trạng thái Hĩm & Xí cố định phía trên (ẩn khi Chụp Ảnh Kỷ Niệm) */}
       {!photoMode && (
       <div className="absolute top-2.5 left-2.5 right-2.5 z-20 flex items-center justify-between gap-1.5 pointer-events-none">
@@ -350,7 +350,7 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerLeave={handlePointerUp}
-        className="flex-1 w-full overflow-x-auto overflow-y-hidden touch-pan-x cursor-grab active:cursor-grabbing"
+        className="relative z-0 isolate flex-1 w-full overflow-x-auto overflow-y-hidden touch-pan-x cursor-grab active:cursor-grabbing"
       >
         <div
           ref={worldRef}
@@ -518,26 +518,39 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
                   </div>
                 )}
                 {isMoving && !photoMode && (
-                  <div className="mb-1 flex items-center gap-1 bg-stone-900/92 text-white px-2 py-1 rounded-full text-[9px] font-black whitespace-nowrap shadow-md">
-                    {/* Nút đổi 3 Skin ngoại trang trực tiếp trên từng Base */}
-                    {meta.skins.map((sk) => (
-                      <button
-                        key={sk.id}
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          sound.playPop();
-                          onChangeFurnitureSkin(placement.id, sk.id);
-                        }}
-                        title={`Skin: ${sk.label}`}
-                        style={{ backgroundColor: sk.primary }}
-                        className={`w-3.5 h-3.5 rounded-full border ${
-                          (placement.skinId || 'default') === sk.id
-                            ? 'border-amber-300 ring-2 ring-amber-400 scale-110'
-                            : 'border-white/70'
-                        }`}
-                      />
-                    ))}
+                  <div
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onPointerUp={(e) => e.stopPropagation()}
+                    onClick={(e) => e.stopPropagation()}
+                    className="mb-1 flex items-center gap-1.5 bg-stone-900/95 text-white px-2.5 py-1.5 rounded-full text-[9px] font-black whitespace-nowrap shadow-md"
+                  >
+                    {/* Nút đổi Skin ngoại trang trực tiếp trên từng Base */}
+                    {meta.skins.map((sk) => {
+                      const isNoelSkin = sk.id === 'noel';
+                      const isSelected = (placement.skinId || 'default') === sk.id;
+                      return (
+                        <button
+                          key={sk.id}
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            sound.playPop();
+                            onChangeFurnitureSkin(placement.id, sk.id);
+                          }}
+                          title={`Skin: ${sk.label}`}
+                          style={{ backgroundColor: sk.primary }}
+                          className={`rounded-full border flex items-center justify-center transition active:scale-95 ${
+                            isNoelSkin ? 'px-1.5 h-5 text-[10px] gap-0.5' : 'w-4 h-4'
+                          } ${
+                            isSelected
+                              ? 'border-amber-300 ring-2 ring-amber-400 scale-110'
+                              : 'border-white/75'
+                          }`}
+                        >
+                          {isNoelSkin && <span className="leading-none">🎄</span>}
+                        </button>
+                      );
+                    })}
                     <span className="text-white/30">|</span>
                     <button
                       type="button"
