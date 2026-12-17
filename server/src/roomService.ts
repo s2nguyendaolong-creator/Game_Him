@@ -7,6 +7,7 @@ import {
   syncPlayersDailyAndEnergy,
 } from './jobService.js';
 import { getFarmRateHistory, getFarmState, getOrCreateTruckOrder } from './farmService.js';
+import { getCoopProgress } from './coopService.js';
 import { getDailyQuestsState } from './dailyQuestService.js';
 import { getCoupleLevelState, getRoomUpgrades } from './upgradeService.js';
 import {
@@ -1061,5 +1062,6 @@ export function getRoomState(
         createdAt: Number(m.created_at),
       })),
     activeLuckyEvent: activeLucky,
+    coopProgress: getCoopProgress(code),
   };
 }

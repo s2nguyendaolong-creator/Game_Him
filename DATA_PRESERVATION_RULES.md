@@ -30,9 +30,9 @@ Mỗi khi thêm tính năng mới có lưu vào SQLite, bắt buộc thực hi�
 
 ---
 
-## 3. Danh sách 15 bảng đang được bảo vệ & đồng bộ Realtime
+## 3. Danh sách 16 bảng đang được bảo vệ & đồng bộ Realtime (Schema v3)
 - Bảng gốc: `rooms`
-- 14 bảng con: `players`, `pets`, `market_holdings`, `businesses`, `furniture_placements`, `chat_messages`, `lucky_events`, `shop_inventory`, `shop_customers`, `farm_plots`, `farm_animals`, `farm_barn`, `daily_quests`, `room_upgrades`.
+- 15 bảng con: `players`, `pets`, `market_holdings`, `businesses`, `furniture_placements`, `chat_messages`, `lucky_events`, `shop_inventory`, `shop_customers`, `farm_plots`, `farm_animals`, `farm_barn`, `daily_quests`, `room_upgrades`, `coop_progress`.
 
 ## 4. Sao lưu & Khôi phục thủ công khi cần
 - Mở trong game: **🏆 Lv.X → Tab Level → Bảo Toàn Dữ Liệu → Tải Backup (.json) / Khôi phục (.json)**.

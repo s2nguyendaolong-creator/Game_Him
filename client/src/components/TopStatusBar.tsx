@@ -8,6 +8,7 @@ interface TopStatusBarProps {
   myRole: CharacterRole;
   onLeaveRoom: () => void;
   onOpenCouple: () => void;
+  onOpenCoop: () => void;
 }
 
 function formatMoney(amount: number): string {
@@ -31,6 +32,7 @@ export const TopStatusBar: React.FC<TopStatusBarProps> = ({
   myRole,
   onLeaveRoom,
   onOpenCouple,
+  onOpenCoop,
 }) => {
   const [copied, setCopied] = useState(false);
   const [bgmMuted, setBgmMuted] = useState(() => sound.isBgmMuted());
@@ -95,8 +97,20 @@ export const TopStatusBar: React.FC<TopStatusBarProps> = ({
           </div>
         </div>
 
-        {/* Trạng thái Online của 2 nhân vật + Sổ Kỷ Niệm + Nút tắt/bật Nhạc nền & Hiệu ứng */}
+        {/* Trạng thái Online của 2 nhân vật + Co-op 2 Thế Giới + Sổ Kỷ Niệm + Nút tắt/bật Nhạc nền & Hiệu ứng */}
         <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              sound.playPop();
+              onOpenCoop();
+            }}
+            title="Hành Trình Co-op 2 Thế Giới (kiểu BOKURA: planet)"
+            className="px-2 py-1 rounded-full bg-gradient-to-r from-sky-100 to-rose-100 hover:from-sky-200 hover:to-rose-200 border border-sky-200 text-sky-900 text-[10.5px] font-black active:scale-90 transition flex items-center gap-0.5"
+          >
+            <span>🧭</span>
+            <span>Co-op</span>
+          </button>
           <button
             type="button"
             onClick={() => {

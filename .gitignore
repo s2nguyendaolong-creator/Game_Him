@@ -17,9 +17,11 @@ server/data/
 *.db-wal
 *.db-shm
 
-# Large reference files / APK (GitHub limit 100MB)
+# Large reference files / APK / PC game builds (GitHub limit 100MB)
 *.apk
 *.xapk
+*.exe
+/Game/
 /BASICSBODY/
 !client/public/assets/basicsbody/
 !client/public/assets/basicsbody/**

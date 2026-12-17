@@ -13,6 +13,7 @@ import type {
   RoomState,
 } from '../../shared/types';
 import { BottomNav, type NavTab } from './components/BottomNav';
+import { CoopAdventureModal } from './components/CoopAdventureModal';
 import { CoupleModal } from './components/CoupleModal';
 import { FarmPanel } from './components/FarmPanel';
 import { HomeScene } from './components/HomeScene';
@@ -57,6 +58,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<NavTab>('home');
   const [wardrobeOpen, setWardrobeOpen] = useState(false);
   const [coupleOpen, setCoupleOpen] = useState(false);
+  const [coopOpen, setCoopOpen] = useState(false);
   const [hearts, setHearts] = useState<HeartBurstEvent[]>([]);
   const [petSpeech, setPetSpeech] = useState<Partial<Record<PetId, string>>>({});
   const [petAnims, setPetAnims] = useState<Partial<Record<PetId, PetActionAnimationEvent>>>({});
@@ -257,6 +259,7 @@ export default function App() {
           myRole={session.role}
           onLeaveRoom={handleLeaveRoom}
           onOpenCouple={() => setCoupleOpen(true)}
+          onOpenCoop={() => setCoopOpen(true)}
         />
 
         {room.activeLuckyEvent && !room.activeLuckyEvent.claimed && (
@@ -913,6 +916,15 @@ export default function App() {
               )
             }
             onClose={() => setCoupleOpen(false)}
+          />
+        )}
+
+        {coopOpen && (
+          <CoopAdventureModal
+            room={room}
+            myRole={session.role}
+            socket={socket}
+            onClose={() => setCoopOpen(false)}
           />
         )}
       </div>

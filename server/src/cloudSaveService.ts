@@ -21,6 +21,7 @@ export const CHILD_TABLES = [
   'farm_barn',
   'daily_quests',
   'room_upgrades',
+  'coop_progress',
 ] as const;
 
 /**

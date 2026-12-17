@@ -251,6 +251,62 @@ export interface RoomState {
   furniture: FurniturePlacement[];
   recentMessages: ChatMessage[];
   activeLuckyEvent: LuckyEventState | null;
+  coopProgress?: CoopProgressEntry[];
+}
+
+export type CoopCoupleChoiceId = 'shared_fund' | 'gift_partner' | 'pet_treat';
+
+export interface CoopProgressEntry {
+  chapterId: number;
+  completed: boolean;
+  bestStars: number; // 0..3
+  secretMaleDone: boolean;
+  secretFemaleDone: boolean;
+  lastRewardDate: string; // YYYY-MM-DD (UTC+7) giới hạn nhận thưởng lớn mỗi ngày
+  completions: number;
+}
+
+export interface CoopPlayerSyncState {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  facing: 'left' | 'right';
+  grounded: boolean;
+  carryingKey: boolean;
+  dizzyUntil: number;
+  atGoal: boolean;
+  secretFound: boolean;
+  pushPulse: number;
+}
+
+export interface CoopWorldSyncState {
+  chapterId: number;
+  boxes: { id: string; x: number; y: number }[];
+  crossStates: Record<string, boolean>; // Trạng thái vật thể Biến Hình Chéo (Gối hơi <-> Nấm bật, Cần gạt <-> Cầu)
+  keyHolder: CharacterRole | null;
+  keyPos: { x: number; y: number };
+  codeProgress: number; // 0..3 cho Chương 4 mật mã
+  starsCollected: string[];
+  checkpointX: number;
+  checkpointY: number;
+}
+
+export interface CoopPingEvent {
+  id: string;
+  fromRole: CharacterRole;
+  emoji: string;
+  label: string;
+  x: number;
+  y: number;
+  createdAt: number;
+}
+
+export interface CoopLobbyState {
+  chapterId: number;
+  ready: { male: boolean; female: boolean };
+  started: boolean;
+  choices: { male?: CoopCoupleChoiceId; female?: CoopCoupleChoiceId };
 }
 
 export interface JoinRoomPayload {

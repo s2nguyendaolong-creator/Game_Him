@@ -21,7 +21,7 @@ export const db = new DatabaseSync(dbPath);
  * - Chỉ dùng lệnh ADDITIVE (CREATE TABLE IF NOT EXISTS, ALTER TABLE ADD COLUMN ... DEFAULT ...).
  * - TUYỆT ĐỐI KHÔNG dùng DROP TABLE / TRUNCATE / DELETE dữ liệu người chơi.
  */
-export const CURRENT_SCHEMA_VERSION = 2;
+export const CURRENT_SCHEMA_VERSION = 3;
 
 export function getLocalSchemaVersion(): number {
   try {
@@ -234,6 +234,21 @@ export function initDatabase(): void {
       level INTEGER NOT NULL DEFAULT 1,
       updated_at INTEGER NOT NULL DEFAULT 0,
       PRIMARY KEY (room_code, upgrade_id),
+      FOREIGN KEY (room_code) REFERENCES rooms(code) ON DELETE CASCADE
+    );
+
+    -- Chế độ Co-op 2 Người "Hành Trình Hĩm Xí" (lấy cảm hứng BOKURA: planet)
+    CREATE TABLE IF NOT EXISTS coop_progress (
+      room_code TEXT NOT NULL,
+      chapter_id INTEGER NOT NULL,
+      completed INTEGER NOT NULL DEFAULT 0,
+      best_stars INTEGER NOT NULL DEFAULT 0,
+      secret_male_done INTEGER NOT NULL DEFAULT 0,
+      secret_female_done INTEGER NOT NULL DEFAULT 0,
+      last_reward_date TEXT NOT NULL DEFAULT '',
+      completions INTEGER NOT NULL DEFAULT 0,
+      updated_at INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (room_code, chapter_id),
       FOREIGN KEY (room_code) REFERENCES rooms(code) ON DELETE CASCADE
     );
   `);

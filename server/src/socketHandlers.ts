@@ -4,6 +4,11 @@ import type {
   ActiveJobStartResponse,
   AvatarOutfit,
   CharacterRole,
+  CoopCoupleChoiceId,
+  CoopLobbyState,
+  CoopPingEvent,
+  CoopPlayerSyncState,
+  CoopWorldSyncState,
   HeartBurstEvent,
   JobCompleteResponse,
   JoinRoomPayload,
@@ -14,6 +19,7 @@ import type {
   RenovationSlotId,
   UpgradeId,
 } from '../../shared/types.js';
+import { completeCoopChapter } from './coopService.js';
 import {
   buyAnimalPen,
   collectAnimalProduce,
@@ -93,6 +99,7 @@ interface SocketSession {
 
 const roomPresence = new Map<string, Map<CharacterRole, Set<string>>>();
 const socketSessions = new Map<string, SocketSession>();
+const coopLobbies = new Map<string, CoopLobbyState>();
 
 export function getOnlineRoles(roomCode: string): Set<CharacterRole> {
   const code = roomCode.toUpperCase();
@@ -1013,11 +1020,181 @@ export function registerSocketHandlers(io: Server): void {
       }
     );
 
+    // =========================================================================
+    // CHẾ ĐỘ CO-OP 2 NGƯỜI THỜI GIAN THỰC "HÀNH TRÌNH HĨM XÍ" (BOKURA: PLANET)
+    // =========================================================================
+    const getOrInitCoopLobby = (roomCode: string): CoopLobbyState => {
+      let lobby = coopLobbies.get(roomCode);
+      if (!lobby) {
+        lobby = {
+          chapterId: 1,
+          ready: { male: false, female: false },
+          started: false,
+          choices: {},
+        };
+        coopLobbies.set(roomCode, lobby);
+      }
+      return lobby;
+    };
+
+    socket.on('coop:lobby_get', (ack?: (lobby: CoopLobbyState) => void) => {
+      const session = socketSessions.get(socket.id);
+      if (!session) return;
+      const lobby = getOrInitCoopLobby(session.roomCode);
+      ack?.(lobby);
+      socket.emit('coop:lobby_state', lobby);
+    });
+
+    socket.on(
+      'coop:lobby_action',
+      (payload: {
+        action: 'select_chapter' | 'toggle_ready' | 'start' | 'leave';
+        chapterId?: number;
+      }) => {
+        const session = socketSessions.get(socket.id);
+        if (!session) return;
+        const lobby = getOrInitCoopLobby(session.roomCode);
+        if (payload.action === 'select_chapter' && payload.chapterId) {
+          lobby.chapterId = Math.max(1, Math.min(5, Math.round(payload.chapterId)));
+          lobby.ready = { male: false, female: false };
+          lobby.started = false;
+          lobby.choices = {};
+        } else if (payload.action === 'toggle_ready') {
+          lobby.ready[session.role] = !lobby.ready[session.role];
+          if (lobby.ready.male && lobby.ready.female) {
+            lobby.started = true;
+            lobby.choices = {};
+          }
+        } else if (payload.action === 'start') {
+          if (payload.chapterId) {
+            lobby.chapterId = Math.max(1, Math.min(5, Math.round(payload.chapterId)));
+          }
+          lobby.started = true;
+          lobby.choices = {};
+        } else if (payload.action === 'leave') {
+          lobby.ready[session.role] = false;
+          lobby.started = false;
+          lobby.choices = {};
+        }
+        io.to(session.roomCode).emit('coop:lobby_state', lobby);
+      }
+    );
+
+    socket.on(
+      'coop:player_sync',
+      (payload: { role?: CharacterRole; state: CoopPlayerSyncState }) => {
+        const session = socketSessions.get(socket.id);
+        if (!session || !payload?.state) return;
+        socket.to(session.roomCode).emit('coop:player_synced', {
+          role: payload.role || session.role,
+          state: payload.state,
+        });
+      }
+    );
+
+    socket.on('coop:world_sync', (world: CoopWorldSyncState) => {
+      const session = socketSessions.get(socket.id);
+      if (!session || !world) return;
+      socket.to(session.roomCode).emit('coop:world_synced', {
+        fromRole: session.role,
+        world,
+      });
+    });
+
+    socket.on(
+      'coop:push_hit',
+      (payload: { targetRole: CharacterRole; vx: number; vy: number; dizzyMs?: number }) => {
+        const session = socketSessions.get(socket.id);
+        if (!session) return;
+        io.to(session.roomCode).emit('coop:pushed', {
+          fromRole: session.role,
+          targetRole: payload.targetRole,
+          vx: payload.vx,
+          vy: payload.vy,
+          dizzyMs: payload.dizzyMs ?? 900,
+        });
+      }
+    );
+
+    socket.on('coop:ping', (payload: { emoji: string; label: string; x: number; y: number }) => {
+      const session = socketSessions.get(socket.id);
+      if (!session) return;
+      const evt: CoopPingEvent = {
+        id: crypto.randomUUID(),
+        fromRole: session.role,
+        emoji: String(payload.emoji || '👆').slice(0, 4),
+        label: String(payload.label || 'Chú ý!').slice(0, 24),
+        x: Number(payload.x || 0),
+        y: Number(payload.y || 0),
+        createdAt: Date.now(),
+      };
+      io.to(session.roomCode).emit('coop:pinged', evt);
+    });
+
+    socket.on(
+      'coop:complete_choice',
+      (
+        payload: {
+          chapterId: number;
+          stars: number;
+          secretMaleDone: boolean;
+          secretFemaleDone: boolean;
+          choice: CoopCoupleChoiceId;
+          soloMode?: boolean;
+          partnerChoice?: CoopCoupleChoiceId;
+        },
+        ack?: (res: { ok: boolean; waitingPartner?: boolean }) => void
+      ) => {
+        const session = socketSessions.get(socket.id);
+        if (!session) return;
+        const lobby = getOrInitCoopLobby(session.roomCode);
+        lobby.choices[session.role] = payload.choice;
+
+        if (payload.soloMode) {
+          const otherRole: CharacterRole = session.role === 'male' ? 'female' : 'male';
+          lobby.choices[otherRole] = payload.partnerChoice || payload.choice;
+        }
+
+        if (lobby.choices.male && lobby.choices.female) {
+          const result = completeCoopChapter(
+            session.roomCode,
+            payload.chapterId,
+            payload.stars,
+            payload.secretMaleDone,
+            payload.secretFemaleDone,
+            lobby.choices.male,
+            lobby.choices.female
+          );
+          const choicesSnapshot = { ...lobby.choices };
+          lobby.started = false;
+          lobby.ready = { male: false, female: false };
+          lobby.choices = {};
+          io.to(session.roomCode).emit('coop:lobby_state', lobby);
+          io.to(session.roomCode).emit('coop:completed', {
+            ...result,
+            choices: choicesSnapshot,
+          });
+          const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
+          if (state) io.to(session.roomCode).emit('room:state', state);
+          ack?.({ ok: true, waitingPartner: false });
+        } else {
+          io.to(session.roomCode).emit('coop:lobby_state', lobby);
+          ack?.({ ok: true, waitingPartner: true });
+        }
+      }
+    );
+
     socket.on('disconnect', () => {
       const session = socketSessions.get(socket.id);
       if (!session) return;
       socketSessions.delete(socket.id);
       removePresence(session.roomCode, session.role, socket.id);
+
+      const lobby = coopLobbies.get(session.roomCode);
+      if (lobby) {
+        lobby.ready[session.role] = false;
+        io.to(session.roomCode).emit('coop:lobby_state', lobby);
+      }
 
       const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
       if (state) {
