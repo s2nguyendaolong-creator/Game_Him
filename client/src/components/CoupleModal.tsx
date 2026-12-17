@@ -97,6 +97,8 @@ export const CoupleModal: React.FC<CoupleModalProps> = ({
   const [tab, setTab] = useState<'daily' | 'upgrades' | 'level'>('daily');
   const [backupStatus, setBackupStatus] = useState<{
     enabled: boolean;
+    verified: boolean;
+    error: string | null;
     writeAllowed: boolean;
     schemaVersion: number;
     lastCloudSaveAt: number;
@@ -115,6 +117,8 @@ export const CoupleModal: React.FC<CoupleModalProps> = ({
         if (cancelled || !data?.ok) return;
         setBackupStatus({
           enabled: Boolean(data.enabled),
+          verified: Boolean(data.verified),
+          error: data.error ? String(data.error) : null,
           writeAllowed: Boolean(data.writeAllowed),
           schemaVersion: Number(data.schemaVersion || 1),
           lastCloudSaveAt: Number(data.lastCloudSaveAt || 0),
@@ -529,14 +533,25 @@ export const CoupleModal: React.FC<CoupleModalProps> = ({
                   <div className="text-xs font-black text-emerald-900 flex items-center gap-1">
                     <ShieldCheck className="w-4 h-4 text-emerald-600" /> Bảo Toàn Dữ Liệu
                   </div>
-                  <span className="text-[9.5px] font-black px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                  <span
+                    className={`text-[9.5px] font-black px-2 py-0.5 rounded-full ${
+                      backupStatus?.verified
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : 'bg-amber-100 text-amber-900'
+                    }`}
+                  >
                     {backupStatus
-                      ? backupStatus.enabled
-                        ? `☁️ Cloud v${backupStatus.schemaVersion} • ${backupStatus.backupCount} bản lưu`
-                        : `💾 Local v${backupStatus.schemaVersion}`
+                      ? backupStatus.verified
+                        ? `🟢 Cloud v${backupStatus.schemaVersion} • ${backupStatus.backupCount} bản lưu`
+                        : `📱 Lưu gương máy • v${backupStatus.schemaVersion}`
                       : 'Đang kiểm tra...'}
                   </span>
                 </div>
+                {backupStatus && !backupStatus.verified && (
+                  <div className="text-[9.5px] font-bold text-amber-900 bg-amber-100/80 border border-amber-300 rounded-xl px-2 py-1">
+                    ⚠️ <b>Lưu ý:</b> {backupStatus.error || 'Chưa kết nối Supabase Cloud'}. Hệ thống đã bật <b>Lớp 2 (Lưu gương trên điện thoại)</b> để tự khôi phục tài nguyên sau mỗi lần cập nhật!
+                  </div>
+                )}
                 <p className="text-[10px] font-bold text-emerald-800 leading-relaxed">
                   Toàn bộ tiền, đồ decor (cả vị trí & skin), tủ đồ, nông trại, cửa hàng & level được tự động giữ nguyên qua mọi bản cập nhật.
                 </p>

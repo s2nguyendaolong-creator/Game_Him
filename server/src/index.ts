@@ -8,6 +8,7 @@ import express from 'express';
 import { Server } from 'socket.io';
 import type { CreateRoomPayload } from '../../shared/types.js';
 import {
+  computeSnapshotMetrics,
   createNamedCloudBackup,
   DEFAULT_HOUSE_CODE,
   exportRoomSnapshot,
@@ -61,13 +62,20 @@ async function bootstrap() {
 
   app.get('/api/health', (_req, res) => {
     const cloudStatus = getCloudSaveStatus();
+    const snap = exportRoomSnapshot(DEFAULT_HOUSE_CODE);
+    const metrics = computeSnapshotMetrics(snap);
     res.json({
       ok: true,
       name: 'Nhà của Hĩm Xí Server',
-      cloudSync: cloudStatus.enabled,
+      cloudSync: cloudStatus.enabled && cloudStatus.verified,
+      cloudEnabled: cloudStatus.enabled,
+      cloudVerified: cloudStatus.verified,
+      cloudError: cloudStatus.error,
       cloudWriteAllowed: cloudStatus.writeAllowed,
       schemaVersion: cloudStatus.schemaVersion,
       lastCloudSaveAt: cloudStatus.lastCloudSaveAt,
+      isFreshDefault: metrics.isFreshDefault,
+      progressScore: metrics.progressScore,
       serverTime: Date.now(),
     });
   });
@@ -76,7 +84,26 @@ async function bootstrap() {
   app.get('/api/backup/status', async (_req, res) => {
     const status = getCloudSaveStatus();
     const backups = await listCloudBackups(DEFAULT_HOUSE_CODE);
-    res.json({ ok: true, ...status, backups });
+    const snap = exportRoomSnapshot(DEFAULT_HOUSE_CODE);
+    const metrics = computeSnapshotMetrics(snap);
+    res.json({ ok: true, ...status, ...metrics, backups });
+  });
+
+  // API Snapshot gọn dùng cho Cơ chế Lưu Gương & Tự Khôi Phục trên Điện Thoại (Layer 2)
+  app.get('/api/backup/snapshot', (_req, res) => {
+    ensureDefaultHouse();
+    const snapshot = exportRoomSnapshot(DEFAULT_HOUSE_CODE);
+    if (!snapshot) {
+      res.status(404).json({ ok: false, error: 'Chưa có dữ liệu nhà.' });
+      return;
+    }
+    const metrics = computeSnapshotMetrics(snapshot);
+    res.json({
+      ok: true,
+      snapshot,
+      ...metrics,
+      cloudStatus: getCloudSaveStatus(),
+    });
   });
 
   // API Xuất toàn bộ dữ liệu nhà HIMXI1 thành file .json để cất giữ dự phòng

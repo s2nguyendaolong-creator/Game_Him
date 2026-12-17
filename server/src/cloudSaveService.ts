@@ -68,6 +68,10 @@ let inFlightPromise: Promise<void> | null = null;
 let pendingSaveAgain = false;
 let lastCloudSaveAt = 0;
 let lastDailyBackupDate = '';
+let cloudVerified = false;
+let lastCloudError: string | null = Boolean(SUPABASE_URL && SUPABASE_KEY)
+  ? null
+  : 'Chưa cấu hình SUPABASE_URL / SUPABASE_KEY trên Render';
 
 /**
  * Cờ bảo vệ CHỐNG GHI ĐÈ DỮ LIỆU TRỐNG:
@@ -91,12 +95,107 @@ export function getLastCloudSaveAt(): number {
 export function getCloudSaveStatus() {
   return {
     enabled: isCloudSaveEnabled(),
+    verified: cloudVerified,
+    error: lastCloudError,
     writeAllowed: cloudWriteAllowed,
     lastCloudSaveAt,
     lastDailyBackupDate: lastDailyBackupDate || null,
     schemaVersion: CURRENT_SCHEMA_VERSION,
     trackedTables: ['rooms', ...CHILD_TABLES],
   };
+}
+
+/**
+ * Đánh giá điểm tiến độ (progressScore) và nhận diện xem phòng có đang là
+ * "phòng trống vừa bị reset sau khi Render redeploy" hay không.
+ */
+export function computeSnapshotMetrics(snapshot: RoomSnapshot | null): {
+  progressScore: number;
+  isFreshDefault: boolean;
+} {
+  if (!snapshot?.room) {
+    return { progressScore: 0, isFreshDefault: true };
+  }
+  const r = snapshot.room;
+  const sharedFund = Number(r.shared_fund ?? 1000000);
+  const houseLevel = Number(r.house_level ?? 1);
+  const coupleXp = Number(r.couple_xp ?? 0);
+  const coupleLevel = Number(r.couple_level ?? 1);
+  const farmPlotsCount = Number(r.farm_plot_count ?? 6);
+  const mainShopModel = r.main_shop_model ? 1 : 0;
+
+  const furnitureCount = (snapshot.tables?.furniture_placements || []).length;
+  const shopInvCount = (snapshot.tables?.shop_inventory || []).reduce(
+    (sum, item) => sum + Number(item.quantity || 0),
+    0
+  );
+  const farmBarnCount = (snapshot.tables?.farm_barn || []).reduce(
+    (sum, item) => sum + Number(item.quantity || 0),
+    0
+  );
+  const farmAnimalsOwned = (snapshot.tables?.farm_animals || []).reduce(
+    (sum, item) => sum + Number(item.owned || 0),
+    0
+  );
+  const coopCompleted = (snapshot.tables?.coop_progress || []).filter(
+    (c) => Number(c.completed || 0) === 1
+  ).length;
+  const upgradesExtra = (snapshot.tables?.room_upgrades || []).reduce(
+    (sum, u) => sum + Math.max(0, Number(u.level || 1) - 1),
+    0
+  );
+  const chatCount = (snapshot.tables?.chat_messages || []).length;
+
+  let walletDelta = 0;
+  let ownedOutfitsCount = 0;
+  for (const pl of snapshot.tables?.players || []) {
+    walletDelta += Math.abs(Number(pl.wallet ?? 500000) - 500000);
+    try {
+      const outfit = JSON.parse(String(pl.outfit_json || '{}')) as { ownedItems?: unknown[] };
+      if (Array.isArray(outfit.ownedItems)) {
+        ownedOutfitsCount += outfit.ownedItems.length;
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  const fundDelta = Math.abs(sharedFund - 1000000);
+  const progressScore = Math.round(
+    furnitureCount * 1200 +
+      coupleXp * 10 +
+      (coupleLevel - 1) * 3000 +
+      (houseLevel - 1) * 5000 +
+      (farmPlotsCount - 6) * 800 +
+      mainShopModel * 1500 +
+      shopInvCount * 80 +
+      farmBarnCount * 80 +
+      farmAnimalsOwned * 600 +
+      coopCompleted * 2000 +
+      upgradesExtra * 2500 +
+      ownedOutfitsCount * 600 +
+      fundDelta / 1000 +
+      walletDelta / 1000 +
+      Math.max(0, chatCount - 1) * 25
+  );
+
+  const isFreshDefault =
+    houseLevel === 1 &&
+    coupleXp === 0 &&
+    coupleLevel === 1 &&
+    furnitureCount === 0 &&
+    shopInvCount === 0 &&
+    farmBarnCount === 0 &&
+    farmAnimalsOwned === 0 &&
+    coopCompleted === 0 &&
+    upgradesExtra === 0 &&
+    ownedOutfitsCount === 0 &&
+    mainShopModel === 0 &&
+    fundDelta === 0 &&
+    walletDelta === 0 &&
+    chatCount <= 2;
+
+  return { progressScore, isFreshDefault };
 }
 
 function getVietnamDateKey(ts: number = Date.now()): string {
@@ -415,15 +514,19 @@ export async function loadCloudSave(
         headers: buildSupabaseHeaders(),
       });
       if (!res.ok) {
+        const errText = await res.text();
+        lastCloudError = `HTTP ${res.status}: ${errText.slice(0, 120)}`;
         console.error(
           `⚠️ [Lần ${attempt + 1}/${retryDelays.length}] Không đọc được Cloud Save (${res.status}):`,
-          await res.text()
+          errText
         );
         continue;
       }
       const rows = (await res.json()) as { payload?: RoomSnapshot; updated_at?: number }[];
       if (!rows.length || !rows[0].payload) {
         cloudWriteAllowed = true;
+        cloudVerified = true;
+        lastCloudError = null;
         console.log(`☁️ Cloud DB chưa có bản lưu cho ${code} — sẽ khởi tạo nhà mới & tự động lưu.`);
         return { status: 'empty' };
       }
@@ -443,12 +546,15 @@ export async function loadCloudSave(
       if (ok) {
         lastCloudSaveAt = rows[0].updated_at || Date.now();
         cloudWriteAllowed = true;
+        cloudVerified = true;
+        lastCloudError = null;
         console.log(
           `☁️ Đã khôi phục 100% dữ liệu Cloud Save cho ${code} (schema v${incomingVersion} → v${CURRENT_SCHEMA_VERSION})!`
         );
         return { status: 'loaded', previousVersion: incomingVersion };
       }
     } catch (err) {
+      lastCloudError = err instanceof Error ? err.message : 'Lỗi kết nối mạng Supabase';
       console.error(
         `⚠️ [Lần ${attempt + 1}/${retryDelays.length}] Lỗi kết nối Supabase khi tải savegame:`,
         err

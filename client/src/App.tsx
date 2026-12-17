@@ -28,6 +28,11 @@ import { TopStatusBar } from './components/TopStatusBar';
 import { WardrobeModal } from './components/WardrobeModal';
 import { getSocket } from './services/socket';
 import { sound } from './services/sound';
+import {
+  scheduleLocalMirrorBackup,
+  syncAndAutoRecoverMirror,
+  type SaveHealthInfo,
+} from './services/localMirrorSave';
 
 interface SessionInfo {
   roomCode: string;
@@ -59,6 +64,8 @@ export default function App() {
   const [wardrobeOpen, setWardrobeOpen] = useState(false);
   const [coupleOpen, setCoupleOpen] = useState(false);
   const [coopOpen, setCoopOpen] = useState(false);
+  const [saveHealth, setSaveHealth] = useState<SaveHealthInfo | null>(null);
+  const mirrorSyncedOnceRef = useRef(false);
   const [hearts, setHearts] = useState<HeartBurstEvent[]>([]);
   const [petSpeech, setPetSpeech] = useState<Partial<Record<PetId, string>>>({});
   const [petAnims, setPetAnims] = useState<Partial<Record<PetId, PetActionAnimationEvent>>>({});
@@ -78,6 +85,34 @@ export default function App() {
     else if (activeTab === 'farm') sound.setBgmTheme('farm');
     else sound.setBgmTheme('home');
   }, [activeTab, session]);
+
+  // Lớp bảo vệ 2: Tự động kiểm tra khôi phục sau khi Render update & lưu gương dữ liệu xuống điện thoại
+  useEffect(() => {
+    if (!room) return;
+    if (!mirrorSyncedOnceRef.current) {
+      mirrorSyncedOnceRef.current = true;
+      void syncAndAutoRecoverMirror({
+        onStatus: setSaveHealth,
+        onRecovered: (msg) => {
+          sound.playWin();
+          showToast(msg);
+        },
+      });
+    } else {
+      scheduleLocalMirrorBackup(setSaveHealth);
+    }
+  }, [room]);
+
+  useEffect(() => {
+    if (!room) return;
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        void syncAndAutoRecoverMirror({ onStatus: setSaveHealth });
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, [room]);
 
   useEffect(() => {
     if (!session) return;
@@ -257,6 +292,7 @@ export default function App() {
         <TopStatusBar
           room={room}
           myRole={session.role}
+          saveHealth={saveHealth}
           onLeaveRoom={handleLeaveRoom}
           onOpenCouple={() => setCoupleOpen(true)}
           onOpenCoop={() => setCoopOpen(true)}

@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { Check, Clock, Coins, Copy, Music, PiggyBank, Volume2, VolumeX, Zap } from 'lucide-react';
 import type { CharacterRole, RoomState } from '../../../shared/types';
+import type { SaveHealthInfo } from '../services/localMirrorSave';
 import { sound } from '../services/sound';
 
 interface TopStatusBarProps {
   room: RoomState;
   myRole: CharacterRole;
+  saveHealth?: SaveHealthInfo | null;
   onLeaveRoom: () => void;
   onOpenCouple: () => void;
   onOpenCoop: () => void;
@@ -30,6 +32,7 @@ function formatCountdown(ms: number): string {
 export const TopStatusBar: React.FC<TopStatusBarProps> = ({
   room,
   myRole,
+  saveHealth,
   onLeaveRoom,
   onOpenCouple,
   onOpenCoop,
@@ -85,9 +88,20 @@ export const TopStatusBar: React.FC<TopStatusBarProps> = ({
             <button
               type="button"
               onClick={handleCopyInvite}
+              title={
+                saveHealth?.cloudVerified
+                  ? 'Đã đồng bộ Cloud Supabase + Lưu gương trên máy'
+                  : saveHealth?.cloudError || 'Đang dùng chế độ Lưu gương tự động trên điện thoại'
+              }
               className="inline-flex items-center gap-1 text-[11px] font-extrabold text-amber-700 hover:text-amber-900"
             >
-              <span className="bg-emerald-100 text-emerald-800 px-1.5 rounded">☁️ Auto-Save</span>
+              {saveHealth?.cloudVerified ? (
+                <span className="bg-emerald-100 text-emerald-800 px-1.5 rounded">🟢 Cloud OK</span>
+              ) : saveHealth?.hasLocalMirror ? (
+                <span className="bg-amber-100 text-amber-900 px-1.5 rounded">📱 Lưu trên máy</span>
+              ) : (
+                <span className="bg-orange-100 text-orange-800 px-1.5 rounded">🟠 Chưa nối Cloud</span>
+              )}
               {copied ? (
                 <Check className="w-3 h-3 text-emerald-600" />
               ) : (
