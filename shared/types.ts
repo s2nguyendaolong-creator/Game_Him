@@ -46,7 +46,7 @@ export interface PlayerState {
 
 export type PetHealthStatus = 'healthy' | 'stressed' | 'anorexia' | 'sick';
 
-export type PetAccessoryId = 'none' | 'bell' | 'scarf' | 'bow' | 'crown' | 'noel';
+export type PetAccessoryId = 'none' | 'bell' | 'scarf' | 'bow' | 'crown' | 'noel' | 'tet_aodai';
 
 export interface PetState {
   id: PetId;

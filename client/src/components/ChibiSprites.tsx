@@ -616,6 +616,33 @@ export const SauCatSprite: React.FC<PetSpriteProps> = ({
   className = '',
 }) => {
   const uid = useId().replace(/:/g, '');
+  if (accessory === 'noel' || accessory === 'tet_aodai') {
+    const src = accessory === 'noel' ? '/assets/pets/sau_noel.png' : '/assets/pets/sau_tet.png';
+    return (
+      <div
+        className={`relative select-none pointer-events-none shrink-0 ${className}`}
+        style={{
+          width: `${size}px`,
+          height: `${size}px`,
+          transform: facing === 'left' ? 'scaleX(-1)' : undefined,
+        }}
+      >
+        <div
+          className="absolute left-1/2 -translate-x-1/2 bottom-[3%] rounded-full bg-slate-900/20 blur-[1.5px]"
+          style={{ width: '62%', height: '8%' }}
+        />
+        <img
+          src={src}
+          alt={accessory === 'noel' ? 'Mèo Sâu Noel' : 'Mèo Sâu Áo Dài Tết'}
+          draggable={false}
+          className="w-full h-full object-contain drop-shadow-[0_2px_3px_rgba(0,0,0,0.18)]"
+        />
+        {mood === 'sleep' && (
+          <span className="absolute -top-1 right-0 text-[11px] font-black text-indigo-400">Zzz</span>
+        )}
+      </div>
+    );
+  }
   const flip = facing === 'left' ? 'scaleX(-1)' : 'none';
   return (
     <svg
@@ -771,13 +798,6 @@ export const SauCatSprite: React.FC<PetSpriteProps> = ({
       {accessory === 'crown' && (
         <path d="M60 28 L63 14 L71 22 L75 12 L79 22 L87 14 L90 28 Z" fill="#facc15" stroke="#854d0e" strokeWidth="1.8" strokeLinejoin="round" />
       )}
-      {accessory === 'noel' && (
-        <g>
-          <path d="M52 32 Q75 4 98 32 Z" fill="#ef4444" stroke="#7f1d1d" strokeWidth="1.8" />
-          <rect x="50" y="29" width="50" height="8" rx="4" fill="#ffffff" stroke="#cbd5e1" strokeWidth="1.2" />
-          <circle cx="75" cy="9" r="5.5" fill="#ffffff" stroke="#cbd5e1" strokeWidth="1.2" />
-        </g>
-      )}
       {mood === 'sleep' && (
         <text x="114" y="34" fontSize="15" fontWeight="900" fill="#818cf8">Zzz</text>
       )}
@@ -799,6 +819,33 @@ export const TetCatSprite: React.FC<PetSpriteProps> = ({
   className = '',
 }) => {
   const uid = useId().replace(/:/g, '');
+  if (accessory === 'noel' || accessory === 'tet_aodai') {
+    const src = accessory === 'noel' ? '/assets/pets/tet_noel.png' : '/assets/pets/tet_tet.png';
+    return (
+      <div
+        className={`relative select-none pointer-events-none shrink-0 ${className}`}
+        style={{
+          width: `${size}px`,
+          height: `${size}px`,
+          transform: facing === 'left' ? 'scaleX(-1)' : undefined,
+        }}
+      >
+        <div
+          className="absolute left-1/2 -translate-x-1/2 bottom-[3%] rounded-full bg-slate-900/22 blur-[1.5px]"
+          style={{ width: '64%', height: '8%' }}
+        />
+        <img
+          src={src}
+          alt={accessory === 'noel' ? 'Mèo Tẹt Noel' : 'Mèo Tẹt Áo Dài Tết'}
+          draggable={false}
+          className="w-full h-full object-contain drop-shadow-[0_2px_3px_rgba(0,0,0,0.2)]"
+        />
+        {mood === 'sleep' && (
+          <span className="absolute -top-1 right-0 text-[11px] font-black text-indigo-400">Zzz</span>
+        )}
+      </div>
+    );
+  }
   const flip = facing === 'left' ? 'scaleX(-1)' : 'none';
   return (
     <svg
@@ -940,13 +987,6 @@ export const TetCatSprite: React.FC<PetSpriteProps> = ({
       )}
       {accessory === 'crown' && (
         <path d="M60 30 L63 16 L71 24 L75 14 L79 24 L87 16 L90 30 Z" fill="#facc15" stroke="#854d0e" strokeWidth="1.8" strokeLinejoin="round" />
-      )}
-      {accessory === 'noel' && (
-        <g>
-          <path d="M52 34 Q75 6 98 34 Z" fill="#ef4444" stroke="#7f1d1d" strokeWidth="1.8" />
-          <rect x="50" y="31" width="50" height="8" rx="4" fill="#ffffff" stroke="#cbd5e1" strokeWidth="1.2" />
-          <circle cx="75" cy="11" r="5.5" fill="#ffffff" stroke="#cbd5e1" strokeWidth="1.2" />
-        </g>
       )}
       {mood === 'sleep' && (
         <text x="114" y="34" fontSize="15" fontWeight="900" fill="#818cf8">Zzz</text>

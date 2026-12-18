@@ -1,6 +1,6 @@
 import type { PetId } from '../../../shared/types';
 
-export type PetAccessoryId = 'none' | 'bell' | 'scarf' | 'bow' | 'crown' | 'noel';
+export type PetAccessoryId = 'none' | 'bell' | 'scarf' | 'bow' | 'crown' | 'noel' | 'tet_aodai';
 
 export interface PetAccessoryDef {
   id: PetAccessoryId;
@@ -15,7 +15,18 @@ export const PET_ACCESSORIES: PetAccessoryDef[] = [
   { id: 'scarf', name: 'Khăn Len Đỏ', emoji: '🧣', desc: 'Ấm áp mùa đông' },
   { id: 'bow', name: 'Nơ Hồng Cài Tai', emoji: '🎀', desc: 'Dễ thương ngọt ngào' },
   { id: 'crown', name: 'Vương Miện Nhỏ', emoji: '👑', desc: 'Boss nhỏ của căn nhà' },
-  { id: 'noel', name: 'Skin Lễ Hội Noel', emoji: '🎄', desc: 'Hĩm áo choàng Noel • Xí áo len thông & nơ đỏ' },
+  {
+    id: 'noel',
+    name: 'Skin Lễ Hội Noel',
+    emoji: '🎄',
+    desc: 'Hĩm, Xí, Sâu & Tẹt mặc đồ Giáng Sinh vẽ tay siêu cưng!',
+  },
+  {
+    id: 'tet_aodai',
+    name: 'Skin Lễ Hội Tết',
+    emoji: '🧧',
+    desc: 'Áo Dài gấm đỏ hoa mai & mấn Tết rực rỡ cho Sâu & Tẹt!',
+  },
 ];
 
 const STORAGE_KEY = 'himxi_pet_accessories_v1';
