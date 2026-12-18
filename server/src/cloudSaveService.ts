@@ -54,13 +54,27 @@ export interface CloudBackupInfo {
   kind: 'daily' | 'pre_migration' | 'pre_restore' | 'other';
 }
 
-const SUPABASE_URL = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
+function normalizeSupabaseOrigin(raw: string): string {
+  const cleaned = raw.trim().replace(/^["']+|["']+$/g, '').trim();
+  if (!cleaned) return '';
+  try {
+    const u = new URL(cleaned.startsWith('http') ? cleaned : `https://${cleaned}`);
+    return u.origin;
+  } catch {
+    return cleaned.replace(/\/rest\/v1.*$/i, '').replace(/\/+$/, '');
+  }
+}
+
+const SUPABASE_URL = normalizeSupabaseOrigin(process.env.SUPABASE_URL || '');
 const SUPABASE_KEY = (
   process.env.SUPABASE_SERVICE_ROLE_KEY ||
   process.env.SUPABASE_KEY ||
   process.env.SUPABASE_ANON_KEY ||
   ''
-).trim();
+)
+  .trim()
+  .replace(/^["']+|["']+$/g, '')
+  .trim();
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 let savingInFlight = false;
