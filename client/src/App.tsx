@@ -392,6 +392,10 @@ export default function App() {
                 socket.emit('furniture:skin', { placementId, skinId });
                 showToast('🎨 Đã đổi ngoại trang (Skin) cho món đồ!');
               }}
+              onPinFurniture={(placementId, pinned) => {
+                socket.emit('furniture:pin', { placementId, pinned });
+                showToast(pinned ? '📌 Đã ghim cố định vị trí món đồ!' : '🔓 Đã bỏ ghim — có thể kéo di chuyển!');
+              }}
               onRemoveFurniture={(placementId) => {
                 sound.playPop();
                 socket.emit('furniture:remove', { placementId });

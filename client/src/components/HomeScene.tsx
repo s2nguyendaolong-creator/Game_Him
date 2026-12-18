@@ -44,6 +44,7 @@ interface HomeSceneProps {
   onMoveFurniture: (placementId: string, x: number, y: number) => void;
   onTransformFurniture: (placementId: string, scale?: number, flipX?: boolean) => void;
   onChangeFurnitureSkin: (placementId: string, skinId: string) => void;
+  onPinFurniture: (placementId: string, pinned: boolean) => void;
   onRemoveFurniture: (placementId: string) => void;
   onRenovateRoom: (slotId: RenovationSlotId, styleId: string, price: number, label: string) => void;
   onClaimLivingChest: () => void;
@@ -70,6 +71,7 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
   onMoveFurniture,
   onTransformFurniture,
   onChangeFurnitureSkin,
+  onPinFurniture,
   onRemoveFurniture,
   onRenovateRoom,
   onClaimLivingChest,
@@ -93,6 +95,7 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
   const [modalTab, setModalTab] = useState<'expand' | 'decor'>('expand');
   const [decorFilter, setDecorFilter] = useState<'all' | FurnitureLayer>('all');
   const [movingFurnitureId, setMovingFurnitureId] = useState<string | null>(null);
+  const [decorLocked, setDecorLocked] = useState<boolean>(true); // Mặc định khóa kéo đồ để quẹt ngang mượt mà!
   const [renovateOpen, setRenovateOpen] = useState(false);
   const [activeSlotId, setActiveSlotId] = useState<RenovationSlotId>('sofa');
   const [previewStyles, setPreviewStyles] = useState<Partial<Record<RenovationSlotId, string>>>({});
@@ -275,6 +278,28 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
             type="button"
             onClick={() => {
               sound.playPop();
+              setDecorLocked((prev) => !prev);
+              setDraggingFurn(null);
+              furnDragRef.current = null;
+            }}
+            title={
+              decorLocked
+                ? 'Đang khóa vị trí đồ để quẹt ngang mượt (Bấm để mở chế độ kéo đồ)'
+                : 'Đang ở chế độ kéo sắp xếp đồ (Bấm để khóa lại khi quẹt ngang)'
+            }
+            className={`px-2 py-1 rounded-full border-2 text-[10px] font-black shadow-xs active:scale-95 transition flex items-center gap-0.5 ${
+              decorLocked
+                ? 'bg-[#fffaf2]/92 border-[#e4cfba] text-[#6b5244]'
+                : 'bg-amber-400 border-amber-500 text-amber-950 animate-pulse'
+            }`}
+          >
+            <span>{decorLocked ? '📌' : '✋'}</span>
+            <span>{decorLocked ? 'Đã ghim' : 'Kéo đồ'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              sound.playPop();
               setRenovateOpen(false);
               setMovingFurnitureId(null);
               setPhotoMode(true);
@@ -443,6 +468,8 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
             if (!meta) return null;
             const isDragging = draggingFurn?.id === placement.id;
             const isMoving = movingFurnitureId === placement.id;
+            const isPinned = Boolean(placement.pinned);
+            const canDrag = !decorLocked && !isPinned;
             const drawX = isDragging ? draggingFurn.x : clampFurnX(placement.x);
             const drawY = isDragging ? draggingFurn.y : clampFurnY(placement.y, meta.layer);
             const layerZ =
@@ -462,7 +489,7 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
               <div
                 key={placement.id}
                 onPointerDown={(e) => {
-                  if (photoMode) return;
+                  if (photoMode || !canDrag) return;
                   e.stopPropagation();
                   e.currentTarget.setPointerCapture(e.pointerId);
                   furnDragRef.current = {
@@ -475,6 +502,7 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
                   };
                 }}
                 onPointerMove={(e) => {
+                  if (!canDrag) return;
                   const d = furnDragRef.current;
                   if (!d || d.id !== placement.id || !worldRef.current) return;
                   e.stopPropagation();
@@ -489,6 +517,7 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
                   setDraggingFurn({ id: placement.id, x: nx, y: ny });
                 }}
                 onPointerUp={(e) => {
+                  if (!canDrag) return;
                   const d = furnDragRef.current;
                   if (!d || d.id !== placement.id) return;
                   e.stopPropagation();
@@ -505,21 +534,32 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
                     setMovingFurnitureId(isMoving ? null : placement.id);
                   }
                 }}
-                onClick={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (photoMode) return;
+                  if (!canDrag && !dragStateRef.current.moved) {
+                    setMovingFurnitureId(isMoving ? null : placement.id);
+                  }
+                }}
                 style={{
                   left: `${drawX}%`,
                   top: `${drawY}%`,
                   zIndex: layerZ,
                 }}
-                className={`absolute ${anchorClass} touch-none flex flex-col items-center ${
+                className={`absolute ${anchorClass} ${canDrag ? 'touch-none' : 'touch-pan-x'} flex flex-col items-center ${
                   isDragging
                     ? 'cursor-grabbing scale-105 drop-shadow-xl'
-                    : isMoving
-                      ? 'cursor-grab drop-shadow-lg transition'
-                      : 'cursor-grab hover:scale-[1.03] transition'
+                    : canDrag
+                      ? 'cursor-grab hover:scale-[1.03] transition'
+                      : 'cursor-pointer transition'
                 }`}
-                title={`${meta.name} (Giữ kéo để đặt chính xác, hoặc chạm để đổi Skin / lật / cỡ)`}
+                title={`${meta.name}${isPinned ? ' (Đã ghim cố định)' : decorLocked ? ' (Chạm để tùy chỉnh hoặc bấm Kéo đồ để di chuyển)' : ' (Giữ kéo để đặt chính xác)'}`}
               >
+                {!decorLocked && isPinned && !isMoving && !photoMode && (
+                  <div className="mb-0.5 px-1.5 py-0.2 rounded-full bg-stone-800/80 text-amber-200 text-[9px] font-black shadow-xs pointer-events-none">
+                    📌
+                  </div>
+                )}
                 {isDragging && (
                   <div className="mb-1 px-2 py-0.5 rounded-full bg-amber-500 text-white text-[9px] font-black shadow-md whitespace-nowrap">
                     📍 {meta.layer === 'wall' ? 'Vùng tường' : 'Thả tay để đặt'}
@@ -581,6 +621,22 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
                       title="Tương tác với món đồ"
                     >
                       ✨
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        sound.playPop();
+                        onPinFurniture(placement.id, !isPinned);
+                      }}
+                      className={`px-1.5 py-0.5 rounded-full text-[9px] font-black transition ${
+                        isPinned
+                          ? 'bg-emerald-400 text-emerald-950'
+                          : 'bg-white/15 hover:bg-white/25 text-white'
+                      }`}
+                      title={isPinned ? 'Đang ghim cố định (bấm để bỏ ghim)' : 'Ghim cố định vị trí món đồ này'}
+                    >
+                      {isPinned ? '📌 Đã ghim' : '📌 Ghim'}
                     </button>
                     <button
                       type="button"

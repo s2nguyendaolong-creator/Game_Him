@@ -82,6 +82,7 @@ import {
   removeFurniturePlacement,
   roomExists,
   saveRoomLayoutPreset,
+  setFurniturePinned,
   setFurnitureSkin,
   transformFurniturePlacement,
   updatePetAccessory,
@@ -417,6 +418,17 @@ export function registerSocketHandlers(io: Server): void {
         const session = socketSessions.get(socket.id);
         if (!session) return;
         setFurnitureSkin(session.roomCode, payload.placementId, payload.skinId);
+        const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
+        if (state) io.to(session.roomCode).emit('room:state', state);
+      }
+    );
+
+    socket.on(
+      'furniture:pin',
+      (payload: { placementId: string; pinned: boolean }) => {
+        const session = socketSessions.get(socket.id);
+        if (!session) return;
+        setFurniturePinned(session.roomCode, payload.placementId, Boolean(payload.pinned));
         const state = getRoomState(session.roomCode, getOnlineRoles(session.roomCode));
         if (state) io.to(session.roomCode).emit('room:state', state);
       }

@@ -97,6 +97,7 @@ export interface FurniturePlacement {
   y: number;
   scale?: number; // 0.8 | 1 | 1.25
   flipX?: boolean;
+  pinned?: boolean; // Ghim cố định vị trí để quẹt ngang không kéo nhầm
 }
 
 export interface ChatMessage {

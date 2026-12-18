@@ -271,6 +271,7 @@ export function normalizeSnapshotForCurrentSchema(raw: RoomSnapshot): RoomSnapsh
         if (normalized.scale == null) normalized.scale = 1;
         if (normalized.flip_x == null) normalized.flip_x = 0;
         if (!normalized.skin_id) normalized.skin_id = 'default';
+        if (normalized.pinned == null) normalized.pinned = 0;
       }
 
       if (table === 'pets') {

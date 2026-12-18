@@ -606,6 +606,19 @@ export function setFurnitureSkin(
   return true;
 }
 
+export function setFurniturePinned(
+  roomCode: string,
+  placementId: string,
+  pinned: boolean
+): boolean {
+  db.prepare('UPDATE furniture_placements SET pinned = ? WHERE id = ? AND room_code = ?').run(
+    pinned ? 1 : 0,
+    placementId,
+    roomCode
+  );
+  return true;
+}
+
 export function transformFurniturePlacement(
   roomCode: string,
   placementId: string,
@@ -1099,6 +1112,7 @@ export function getRoomState(
       y: Number(f.y),
       scale: Number(f.scale || 1),
       flipX: Number(f.flip_x || 0) === 1,
+      pinned: Number(f.pinned || 0) === 1,
     })),
     recentMessages: messageRows
       .reverse()
