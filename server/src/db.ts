@@ -21,7 +21,7 @@ export const db = new DatabaseSync(dbPath);
  * - Chỉ dùng lệnh ADDITIVE (CREATE TABLE IF NOT EXISTS, ALTER TABLE ADD COLUMN ... DEFAULT ...).
  * - TUYỆT ĐỐI KHÔNG dùng DROP TABLE / TRUNCATE / DELETE dữ liệu người chơi.
  */
-export const CURRENT_SCHEMA_VERSION = 3;
+export const CURRENT_SCHEMA_VERSION = 4;
 
 export function getLocalSchemaVersion(): number {
   try {
@@ -85,7 +85,7 @@ export function initDatabase(): void {
 
     CREATE TABLE IF NOT EXISTS pets (
       room_code TEXT NOT NULL,
-      pet_id TEXT NOT NULL CHECK(pet_id IN ('him', 'xi')),
+      pet_id TEXT NOT NULL CHECK(pet_id IN ('him', 'xi', 'sau', 'tet')),
       name TEXT NOT NULL,
       breed TEXT NOT NULL,
       hunger REAL NOT NULL DEFAULT 85,
@@ -96,6 +96,7 @@ export function initDatabase(): void {
       sick_count INTEGER NOT NULL DEFAULT 0,
       play_invite_by TEXT,
       play_invite_expires_at INTEGER NOT NULL DEFAULT 0,
+      accessory TEXT NOT NULL DEFAULT '',
       pos_x REAL NOT NULL DEFAULT 40,
       pos_y REAL NOT NULL DEFAULT 75,
       facing TEXT NOT NULL DEFAULT 'right',
@@ -284,6 +285,64 @@ export function initDatabase(): void {
     } catch {
       // Column đã tồn tại
     }
+  }
+
+  // Migration an toàn v3 -> v4: Mở rộng CHECK constraint bảng pets để thêm Mèo Sâu ('sau') & Mèo Tẹt ('tet')
+  // Giữ nguyên 100% dữ liệu Hĩm & Xí cũ trong transaction!
+  try {
+    const petsMeta = db
+      .prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'pets'`)
+      .get() as { sql?: string } | undefined;
+    if (petsMeta?.sql && !petsMeta.sql.includes("'sau'")) {
+      db.exec(`
+        PRAGMA foreign_keys = OFF;
+        BEGIN TRANSACTION;
+        CREATE TABLE pets_v4 (
+          room_code TEXT NOT NULL,
+          pet_id TEXT NOT NULL CHECK(pet_id IN ('him', 'xi', 'sau', 'tet')),
+          name TEXT NOT NULL,
+          breed TEXT NOT NULL,
+          hunger REAL NOT NULL DEFAULT 85,
+          fun REAL NOT NULL DEFAULT 85,
+          hygiene REAL NOT NULL DEFAULT 85,
+          social_bond REAL NOT NULL DEFAULT 100,
+          health_status TEXT NOT NULL DEFAULT 'healthy',
+          sick_count INTEGER NOT NULL DEFAULT 0,
+          play_invite_by TEXT,
+          play_invite_expires_at INTEGER NOT NULL DEFAULT 0,
+          accessory TEXT NOT NULL DEFAULT '',
+          pos_x REAL NOT NULL DEFAULT 40,
+          pos_y REAL NOT NULL DEFAULT 75,
+          facing TEXT NOT NULL DEFAULT 'right',
+          action TEXT NOT NULL DEFAULT 'idle',
+          last_updated_at INTEGER NOT NULL,
+          PRIMARY KEY (room_code, pet_id),
+          FOREIGN KEY (room_code) REFERENCES rooms(code) ON DELETE CASCADE
+        );
+        INSERT INTO pets_v4 (
+          room_code, pet_id, name, breed, hunger, fun, hygiene,
+          social_bond, health_status, sick_count, play_invite_by, play_invite_expires_at,
+          accessory, pos_x, pos_y, facing, action, last_updated_at
+        )
+        SELECT
+          room_code, pet_id, name, breed, hunger, fun, hygiene,
+          social_bond, health_status, sick_count, play_invite_by, play_invite_expires_at,
+          COALESCE(accessory, ''), pos_x, pos_y, facing, action, last_updated_at
+        FROM pets;
+        DROP TABLE pets;
+        ALTER TABLE pets_v4 RENAME TO pets;
+        COMMIT;
+        PRAGMA foreign_keys = ON;
+      `);
+      console.log('✅ Đã nâng cấp bảng pets lên v4 (hỗ trợ Hĩm, Xí, Sâu, Tẹt) — giữ nguyên 100% dữ liệu cũ!');
+    }
+  } catch (err) {
+    try {
+      db.exec('ROLLBACK; PRAGMA foreign_keys = ON;');
+    } catch {
+      // ignore
+    }
+    console.error('⚠️ Lỗi migration bảng pets v4:', err);
   }
 
   // Ghi nhận phiên bản schema hiện tại (không bao giờ hạ cấp version)

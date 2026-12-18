@@ -173,8 +173,10 @@ export function createRoom(
     ) VALUES (?, ?, ?, ?, 88, 90, 92, 100, 'healthy', 0, NULL, 0, ?, ?, ?, 'idle', ?)`
   );
 
-  insertPet.run(code, 'him', 'Hĩm', 'corgi', 38, 76, 'right', now);
+  insertPet.run(code, 'him', 'Hĩm', 'corgi', 36, 76, 'right', now);
   insertPet.run(code, 'xi', 'Xí', 'black_teacup_poodle', 62, 78, 'left', now);
+  insertPet.run(code, 'sau', 'Sâu', 'himalayan_british_longhair', 24, 68, 'right', now);
+  insertPet.run(code, 'tet', 'Tẹt', 'black_grey_persian', 74, 70, 'left', now);
 
   // Level 0 khởi đầu là căn nhà trống hoàn toàn — người chơi tự tích lũy mua & bài trí từng món nội thất!
   addChatMessage(
@@ -327,12 +329,35 @@ export function updatePlayerPosition(
   return { x: clampedX, y: clampedY, facing };
 }
 
+/**
+ * Đảm bảo mọi phòng (kể cả phòng cũ nâng cấp từ v1/v2/v3) đều có đủ 4 bé: Hĩm, Xí, Sâu, Tẹt.
+ * Dùng INSERT OR IGNORE nên TUYỆT ĐỐI KHÔNG ghi đè chỉ số Hĩm & Xí đã nuôi!
+ */
+export function ensureFourPetsExist(roomCode: string): void {
+  const now = Date.now();
+  const insertIgnore = db.prepare(`
+    INSERT OR IGNORE INTO pets (room_code, pet_id, name, breed, pos_x, pos_y, facing, action, last_updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  insertIgnore.run(roomCode, 'him', 'Hĩm', 'corgi', 36, 76, 'right', 'idle', now);
+  insertIgnore.run(roomCode, 'xi', 'Xí', 'black_teacup_poodle', 62, 78, 'left', 'idle', now);
+  insertIgnore.run(roomCode, 'sau', 'Sâu', 'himalayan_british_longhair', 24, 68, 'right', 'zoomies', now);
+  insertIgnore.run(roomCode, 'tet', 'Tẹt', 'black_grey_persian', 74, 70, 'left', 'play_yarn', now);
+}
+
 function mapPetRow(r: Record<string, unknown>): PetState {
   const sickCount = Number(r.sick_count || 0);
+  const petId = r.pet_id as PetId;
+  const defaultAcc: Record<PetId, PetAccessoryId> = {
+    him: 'bell',
+    xi: 'bow',
+    sau: 'scarf',
+    tet: 'crown',
+  };
   return {
-    id: r.pet_id as PetId,
+    id: petId,
     name: String(r.name),
-    breed: r.breed as 'corgi' | 'black_teacup_poodle',
+    breed: r.breed as PetState['breed'],
     hunger: Number(r.hunger),
     fun: Number(r.fun),
     hygiene: Number(r.hygiene),
@@ -342,7 +367,7 @@ function mapPetRow(r: Record<string, unknown>): PetState {
     nextVetCost: calcVetCost(sickCount),
     playInviteBy: (r.play_invite_by as CharacterRole | null) || null,
     playInviteExpiresAt: Number(r.play_invite_expires_at || 0),
-    accessory: ((String(r.accessory || '') || (r.pet_id === 'him' ? 'bell' : 'bow')) as PetAccessoryId),
+    accessory: ((String(r.accessory || '') || defaultAcc[petId] || 'none') as PetAccessoryId),
     pos: { x: Number(r.pos_x), y: Number(r.pos_y) },
     facing: r.facing as 'left' | 'right',
     action: r.action as PetState['action'],
@@ -365,25 +390,42 @@ export function patPet(roomCode: string, petId: PetId): PetState | null {
   return mapPetRow({ ...row, fun: nextFun, action: 'happy', last_updated_at: now });
 }
 
-export function wanderPets(roomCode: string): { him: PetState; xi: PetState } | null {
+export function wanderPets(
+  roomCode: string
+): { him: PetState; xi: PetState; sau: PetState; tet: PetState } | null {
+  ensureFourPetsExist(roomCode);
   const rows = db
     .prepare('SELECT * FROM pets WHERE room_code = ?')
     .all(roomCode) as Record<string, unknown>[];
-  if (rows.length < 2) return null;
+  if (rows.length < 4) return null;
 
   const now = Date.now();
   const result: Partial<Record<PetId, PetState>> = {};
+  const catActions: PetState['action'][] = ['zoomies', 'play_yarn', 'mischief', 'walk', 'sleep'];
 
   for (const row of rows) {
     const petId = row.pet_id as PetId;
+    const isCat = petId === 'sau' || petId === 'tet';
     const prevX = Number(row.pos_x);
     const prevY = Number(row.pos_y);
-    const deltaX = (Math.random() - 0.5) * 20;
-    const deltaY = (Math.random() - 0.5) * 14;
-    const nextX = Math.max(30, Math.min(70, prevX + deltaX));
-    const nextY = Math.max(54, Math.min(86, prevY + deltaY));
+
+    // Mèo Sâu & Tẹt chạy zoomies nghịch ngợm rộng & nhanh khắp sàn nhà hơn!
+    const spreadX = isCat ? 38 : 20;
+    const spreadY = isCat ? 24 : 14;
+    const deltaX = (Math.random() - 0.5) * spreadX;
+    const deltaY = (Math.random() - 0.5) * spreadY;
+    const nextX = isCat
+      ? Math.max(14, Math.min(86, prevX + deltaX))
+      : Math.max(26, Math.min(74, prevX + deltaX));
+    const nextY = isCat
+      ? Math.max(46, Math.min(89, prevY + deltaY))
+      : Math.max(54, Math.min(86, prevY + deltaY));
     const facing: 'left' | 'right' = nextX < prevX ? 'left' : 'right';
-    const action = Math.random() > 0.35 ? 'walk' : 'idle';
+    const action: PetState['action'] = isCat
+      ? catActions[Math.floor(Math.random() * catActions.length)]
+      : Math.random() > 0.35
+        ? 'walk'
+        : 'idle';
 
     db.prepare(
       'UPDATE pets SET pos_x = ?, pos_y = ?, facing = ?, action = ? WHERE room_code = ? AND pet_id = ?'
@@ -399,7 +441,7 @@ export function wanderPets(roomCode: string): { him: PetState; xi: PetState } | 
     });
   }
 
-  return { him: result.him!, xi: result.xi! };
+  return { him: result.him!, xi: result.xi!, sau: result.sau!, tet: result.tet! };
 }
 
 export const HOUSE_EXPANSIONS = [
@@ -907,6 +949,7 @@ export function getRoomState(
   syncPetsDecay(code, houseLevel);
   const activeLucky = checkAndSpawnLuckyEvent(code, false);
 
+  ensureFourPetsExist(code);
   const petRows = db
     .prepare('SELECT * FROM pets WHERE room_code = ?')
     .all(code) as Record<string, unknown>[];
@@ -917,7 +960,10 @@ export function getRoomState(
   }
 
   const freshRoom = db.prepare('SELECT * FROM rooms WHERE code = ?').get(code) as Record<string, unknown>;
-  const buffs = computeRoomPetBuffs({ him: pets.him!, xi: pets.xi! }, houseLevel);
+  const buffs = computeRoomPetBuffs(
+    { him: pets.him!, xi: pets.xi!, sau: pets.sau, tet: pets.tet },
+    houseLevel
+  );
   // Đồng bộ hồi năng lượng 1 phút = +1 điểm TRƯỚC khi đọc players!
   syncPlayersDailyAndEnergy(code, houseLevel, buffs.luckScore);
 
@@ -1017,6 +1063,7 @@ export function getRoomState(
     ...farmState,
     antiTheftRate: buffs.antiTheftRate,
     luckScore: Math.min(100, buffs.luckScore + luckBonus),
+    fourPetsBonusActive: buffs.fourPetsBonusActive,
     nextLuckyEventAt: Number(freshRoom.next_lucky_event_at),
     serverTime: Date.now(),
     players: {
@@ -1026,6 +1073,8 @@ export function getRoomState(
     pets: {
       him: pets.him!,
       xi: pets.xi!,
+      sau: pets.sau!,
+      tet: pets.tet!,
     },
     holdings: holdingRows.map((h) => ({
       itemId: String(h.item_id),

@@ -29,12 +29,14 @@ export function loadPetAccessories(): Record<PetId, PetAccessoryId> {
       return {
         him: parsed.him || 'bell',
         xi: parsed.xi || 'bow',
+        sau: parsed.sau || 'scarf',
+        tet: parsed.tet || 'crown',
       };
     }
   } catch {
     // ignore
   }
-  return { him: 'bell', xi: 'bow' };
+  return { him: 'bell', xi: 'bow', sau: 'scarf', tet: 'crown' };
 }
 
 export function setPetAccessory(petId: PetId, acc: PetAccessoryId): Record<PetId, PetAccessoryId> {

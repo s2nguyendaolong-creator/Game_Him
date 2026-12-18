@@ -1,5 +1,5 @@
 export type CharacterRole = 'male' | 'female';
-export type PetId = 'him' | 'xi';
+export type PetId = 'him' | 'xi' | 'sau' | 'tet';
 
 export interface Position {
   x: number; // 0..100 (% width of room floor)
@@ -51,7 +51,11 @@ export type PetAccessoryId = 'none' | 'bell' | 'scarf' | 'bow' | 'crown' | 'noel
 export interface PetState {
   id: PetId;
   name: string;
-  breed: 'corgi' | 'black_teacup_poodle';
+  breed:
+    | 'corgi'
+    | 'black_teacup_poodle'
+    | 'himalayan_british_longhair'
+    | 'black_grey_persian';
   hunger: number; // 0..100 (Đồ ăn)
   fun: number; // 0..100 (Đồ chơi)
   hygiene: number; // 0..100 (Spa)
@@ -64,7 +68,7 @@ export interface PetState {
   accessory: PetAccessoryId; // Phụ kiện thời trang đồng bộ Cloud Save
   pos: Position;
   facing: 'left' | 'right';
-  action: 'idle' | 'walk' | 'happy' | 'sleep';
+  action: 'idle' | 'walk' | 'happy' | 'sleep' | 'zoomies' | 'play_yarn' | 'mischief';
   lastUpdatedAt: number;
 }
 
@@ -234,8 +238,9 @@ export interface RoomState {
   farmAnimals: FarmAnimalState[];
   farmBarn: FarmBarnItem[];
   farmMarketRates: Record<string, { price: number; ratePct: number; trend: 'up' | 'down' | 'flat' }>;
-  antiTheftRate: number; // 0..95% hiệu quả chống trộm từ Hĩm
-  luckScore: number; // 0..100% chỉ số may mắn tổng hợp từ Hĩm & Xí
+  antiTheftRate: number; // 0..95% hiệu quả chống trộm từ đàn thú cưng
+  luckScore: number; // 0..100% chỉ số may mắn tổng hợp từ Hĩm, Xí, Sâu & Tẹt
+  fourPetsBonusActive?: boolean; // Buff "Tứ Quý Đủ Đầy" khi cả 4 bé đều khỏe & vui > 70%
   nextLuckyEventAt: number; // Server timestamp (chu kỳ 12 giờ)
   serverTime: number;
   players: {
@@ -245,6 +250,8 @@ export interface RoomState {
   pets: {
     him: PetState;
     xi: PetState;
+    sau: PetState;
+    tet: PetState;
   };
   holdings: MarketHolding[];
   businesses: BusinessState[];

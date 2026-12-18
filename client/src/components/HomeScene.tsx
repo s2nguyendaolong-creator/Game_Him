@@ -7,7 +7,15 @@ import { HOUSE_EXPANSION_PLANS } from '../data/houseExpansions';
 import { LIVING_RENOVATION_SLOTS } from '../data/renovationCatalog';
 import { AdorableFurnitureSprite } from './AdorableFurnitureSprite';
 import { AdorableLivingRoomBg } from './AdorableLivingRoomBg';
-import { FemaleChibi, HimCorgiSprite, MaleChibi, XiPoodleSprite, type PetMood } from './ChibiSprites';
+import {
+  FemaleChibi,
+  HimCorgiSprite,
+  MaleChibi,
+  SauCatSprite,
+  TetCatSprite,
+  XiPoodleSprite,
+  type PetMood,
+} from './ChibiSprites';
 import { loadPetAccessories, onPetAccessoryChange, type PetAccessoryId } from '../services/petAccessories';
 import { sound } from '../services/sound';
 import {
@@ -944,6 +952,267 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
             </span>
           </motion.button>
 
+          {/* Mèo Sâu (Anh Lông Dài Xám Himalaya) + Hoạt ảnh chạy zoomies / vờn len / nghịch ngợm */}
+          {room.pets.sau && (() => {
+            const sau = room.pets.sau;
+            const isZoomies = sau.action === 'zoomies';
+            const isYarn = sau.action === 'play_yarn';
+            const isMischief = sau.action === 'mischief';
+            const isSleep = sau.action === 'sleep' || timeOfDay === 'night';
+            return (
+              <motion.button
+                type="button"
+                data-interactive="true"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onPatPet('sau');
+                }}
+                animate={{
+                  left: `${clampX(sau.pos.x)}%`,
+                  top: `${clampY(sau.pos.y)}%`,
+                }}
+                transition={
+                  isZoomies
+                    ? { type: 'spring', stiffness: 120, damping: 14 }
+                    : { type: 'spring', stiffness: 68, damping: 18 }
+                }
+                style={{ zIndex: Math.round(clampY(sau.pos.y)) + 1 }}
+                className="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center cursor-pointer active:scale-95"
+              >
+                <AnimatePresence>
+                  {(petSpeech.sau || petAnims.sau?.speech || isZoomies || isMischief) && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 6, scale: 0.8 }}
+                      animate={{ opacity: 1, y: -4, scale: 1 }}
+                      exit={{ opacity: 0, y: -12 }}
+                      className="mb-0.5 px-2.5 py-0.5 rounded-full bg-sky-50 border border-sky-300 text-[#1e3a8a] text-[10px] font-black shadow-sm whitespace-nowrap"
+                    >
+                      {petAnims.sau?.speech ||
+                        petSpeech.sau ||
+                        (isZoomies ? 'Meow~ chạy đua nào! 💨' : 'Vồ bướm nè! 🦋')}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+
+                {sau.healthStatus !== 'healthy' && !petAnims.sau && (
+                  <div
+                    className={`mb-0.5 px-2 py-0.5 rounded-full text-[9px] font-black border shadow-xs animate-bounce ${
+                      sau.healthStatus === 'sick'
+                        ? 'bg-red-100 text-red-700 border-red-300'
+                        : 'bg-amber-100 text-amber-800 border-amber-300'
+                    }`}
+                  >
+                    {sau.healthStatus === 'sick' ? '🤒 Ốm' : '😿 Stress'}
+                  </div>
+                )}
+
+                <motion.div
+                  animate={
+                    petAnims.sau
+                      ? { y: [0, -5, 0] }
+                      : isZoomies
+                        ? { y: [0, -9, 0], rotate: sau.facing === 'right' ? [0, 6, -4, 0] : [0, -6, 4, 0] }
+                        : isYarn || isMischief
+                          ? { y: [0, -6, 0], rotate: [-4, 4, -4] }
+                          : { y: [0, -2, 0] }
+                  }
+                  transition={{
+                    repeat: Infinity,
+                    duration: isZoomies ? 0.36 : isYarn || isMischief ? 0.65 : 2.2,
+                  }}
+                  className="relative flex items-center"
+                >
+                  {isZoomies && (
+                    <span
+                      className={`text-sm pointer-events-none select-none ${
+                        sau.facing === 'right' ? '-mr-2' : 'order-2 -ml-2'
+                      }`}
+                    >
+                      💨
+                    </span>
+                  )}
+                  <SauCatSprite
+                    size={58}
+                    facing={sau.facing}
+                    accessory={sau.accessory || petAcc.sau}
+                    mood={
+                      (sau.healthStatus === 'sick' || sau.healthStatus === 'anorexia'
+                        ? 'sick'
+                        : petAnims.sau
+                          ? 'eat'
+                          : petSpeech.sau || isZoomies || isYarn
+                            ? 'happy'
+                            : isSleep
+                              ? 'sleep'
+                              : 'idle') as PetMood
+                    }
+                  />
+                  {isYarn && (
+                    <motion.span
+                      animate={{ x: [0, 6, 0], rotate: [0, 180, 360] }}
+                      transition={{ repeat: Infinity, duration: 1.1 }}
+                      className="text-sm -ml-2 mt-6 pointer-events-none select-none"
+                    >
+                      🧶
+                    </motion.span>
+                  )}
+                  {isMischief && (
+                    <motion.span
+                      animate={{ y: [-4, -12, -4], x: [-2, 4, -2] }}
+                      transition={{ repeat: Infinity, duration: 1.3 }}
+                      className="text-xs -ml-2 -mt-6 pointer-events-none select-none"
+                    >
+                      🦋
+                    </motion.span>
+                  )}
+                </motion.div>
+
+                <AnimatePresence>
+                  {petAnims.sau && (
+                    <motion.div
+                      initial={{ scale: 0, opacity: 0 }}
+                      animate={{ scale: 1, opacity: 1 }}
+                      exit={{ scale: 0, opacity: 0 }}
+                      className="-mt-2 text-lg drop-shadow-xs"
+                    >
+                      {petAnims.sau.actionType === 'eat' ? petAnims.sau.itemEmoji : '🥣💧'}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+
+                <span className="px-2 py-0.2 rounded-full bg-slate-600/90 border border-sky-200 text-white text-[10px] font-black -mt-1">
+                  Sâu
+                </span>
+              </motion.button>
+            );
+          })()}
+
+          {/* Mèo Tẹt (Ba Tư Xám Đen) + Hoạt ảnh chạy zoomies / vờn len / nghịch ngợm */}
+          {room.pets.tet && (() => {
+            const tet = room.pets.tet;
+            const isZoomies = tet.action === 'zoomies';
+            const isYarn = tet.action === 'play_yarn';
+            const isMischief = tet.action === 'mischief';
+            const isSleep = tet.action === 'sleep' || timeOfDay === 'night';
+            return (
+              <motion.button
+                type="button"
+                data-interactive="true"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onPatPet('tet');
+                }}
+                animate={{
+                  left: `${clampX(tet.pos.x)}%`,
+                  top: `${clampY(tet.pos.y)}%`,
+                }}
+                transition={
+                  isZoomies
+                    ? { type: 'spring', stiffness: 115, damping: 14 }
+                    : { type: 'spring', stiffness: 65, damping: 18 }
+                }
+                style={{ zIndex: Math.round(clampY(tet.pos.y)) + 1 }}
+                className="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center cursor-pointer active:scale-95"
+              >
+                <AnimatePresence>
+                  {(petSpeech.tet || petAnims.tet?.speech || isYarn || isMischief) && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 6, scale: 0.8 }}
+                      animate={{ opacity: 1, y: -4, scale: 1 }}
+                      exit={{ opacity: 0, y: -12 }}
+                      className="mb-0.5 px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-300 text-slate-900 text-[10px] font-black shadow-sm whitespace-nowrap"
+                    >
+                      {petAnims.tet?.speech ||
+                        petSpeech.tet ||
+                        (isYarn ? 'Cuộn len của Tẹt! 🧶' : 'Mặt tẹt chạy lẹ nè! 💨')}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+
+                {tet.healthStatus !== 'healthy' && !petAnims.tet && (
+                  <div
+                    className={`mb-0.5 px-2 py-0.5 rounded-full text-[9px] font-black border shadow-xs animate-bounce ${
+                      tet.healthStatus === 'sick'
+                        ? 'bg-red-100 text-red-700 border-red-300'
+                        : 'bg-amber-100 text-amber-800 border-amber-300'
+                    }`}
+                  >
+                    {tet.healthStatus === 'sick' ? '🤒 Ốm' : '😿 Stress'}
+                  </div>
+                )}
+
+                <motion.div
+                  animate={
+                    petAnims.tet
+                      ? { y: [0, -5, 0] }
+                      : isZoomies
+                        ? { y: [0, -8, 0], rotate: tet.facing === 'right' ? [0, 5, -4, 0] : [0, -5, 4, 0] }
+                        : isYarn || isMischief
+                          ? { y: [0, -5, 0], rotate: [-5, 5, -5] }
+                          : { y: [0, -2, 0] }
+                  }
+                  transition={{
+                    repeat: Infinity,
+                    duration: isZoomies ? 0.38 : isYarn || isMischief ? 0.7 : 2.4,
+                  }}
+                  className="relative flex items-center"
+                >
+                  {isZoomies && (
+                    <span
+                      className={`text-sm pointer-events-none select-none ${
+                        tet.facing === 'right' ? '-mr-2' : 'order-2 -ml-2'
+                      }`}
+                    >
+                      💨
+                    </span>
+                  )}
+                  <TetCatSprite
+                    size={58}
+                    facing={tet.facing}
+                    accessory={tet.accessory || petAcc.tet}
+                    mood={
+                      (tet.healthStatus === 'sick' || tet.healthStatus === 'anorexia'
+                        ? 'sick'
+                        : petAnims.tet
+                          ? 'eat'
+                          : petSpeech.tet || isZoomies || isYarn
+                            ? 'happy'
+                            : isSleep
+                              ? 'sleep'
+                              : 'idle') as PetMood
+                    }
+                  />
+                  {isYarn && (
+                    <motion.span
+                      animate={{ x: [0, -6, 0], rotate: [0, -180, -360] }}
+                      transition={{ repeat: Infinity, duration: 1.15 }}
+                      className="text-sm -ml-2 mt-6 pointer-events-none select-none"
+                    >
+                      🧶
+                    </motion.span>
+                  )}
+                </motion.div>
+
+                <AnimatePresence>
+                  {petAnims.tet && (
+                    <motion.div
+                      initial={{ scale: 0, opacity: 0 }}
+                      animate={{ scale: 1, opacity: 1 }}
+                      exit={{ scale: 0, opacity: 0 }}
+                      className="-mt-2 text-lg drop-shadow-xs"
+                    >
+                      {petAnims.tet.actionType === 'eat' ? petAnims.tet.itemEmoji : '🥣💧'}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+
+                <span className="px-2 py-0.2 rounded-full bg-slate-800/90 border border-amber-300 text-amber-100 text-[10px] font-black -mt-1">
+                  Tẹt
+                </span>
+              </motion.button>
+            );
+          })()}
+
           {/* Hiệu ứng Thả Tim bay lên */}
           <AnimatePresence>
             {hearts.map((h) => (
@@ -990,11 +1259,12 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
             <button
               type="button"
               onClick={() => {
-                const target: PetId = him.hunger <= xi.hunger ? 'him' : 'xi';
-                onQuickFeed(target);
+                const allPets = [room.pets.him, room.pets.xi, room.pets.sau, room.pets.tet].filter(Boolean);
+                const hungriest = allPets.reduce((min, cur) => (cur.hunger < min.hunger ? cur : min), allPets[0]);
+                onQuickFeed(hungriest.id);
               }}
               className="flex items-center gap-1 px-2 py-2 rounded-full bg-[#fff3d6] hover:bg-[#ffe9b8] border-2 border-[#e0b878] text-[#7a4f25] text-[10.5px] font-black shadow-md active:scale-95 transition"
-              title="Cho bé đói hơn ăn Hạt Dinh Dưỡng (30k Quỹ chung)"
+              title="Cho bé đói nhất trong 4 bé ăn Hạt Dinh Dưỡng (30k Quỹ chung)"
             >
               <Utensils className="w-3.5 h-3.5 text-[#d4822a]" />
               <span>Ăn</span>
@@ -1004,10 +1274,12 @@ export const HomeScene: React.FC<HomeSceneProps> = ({
               type="button"
               onClick={() => {
                 onQuickDrink('him');
-                window.setTimeout(() => onQuickDrink('xi'), 350);
+                window.setTimeout(() => onQuickDrink('xi'), 260);
+                window.setTimeout(() => onQuickDrink('sau'), 520);
+                window.setTimeout(() => onQuickDrink('tet'), 780);
               }}
               className="flex items-center gap-1 px-2 py-2 rounded-full bg-[#e3f5fa] hover:bg-[#cdecf5] border-2 border-[#94c9d8] text-[#2c6273] text-[10.5px] font-black shadow-md active:scale-95 transition"
-              title="Rót nước mát cho cả Hĩm & Xí uống (Miễn phí)"
+              title="Rót nước mát cho cả 4 bé Hĩm, Xí, Sâu & Tẹt uống (Miễn phí)"
             >
               <Droplets className="w-3.5 h-3.5 text-[#3b9bb8]" />
               <span>Nước</span>

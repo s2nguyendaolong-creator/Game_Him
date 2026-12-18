@@ -484,7 +484,14 @@ export function registerSocketHandlers(io: Server): void {
             byRole: session.role,
             itemEmoji:
               payload.itemId === 'food_wagyu' ? '🥩' : payload.itemId === 'food_pate' ? '🐟' : '🥣',
-            speech: payload.petId === 'him' ? 'Nham nham! Ngon quá 🍖' : 'Chóp chép! Thơm quá 🥣',
+            speech:
+              payload.petId === 'him'
+                ? 'Nham nham! Ngon quá 🍖'
+                : payload.petId === 'xi'
+                  ? 'Chóp chép! Thơm quá 🥣'
+                  : payload.petId === 'sau'
+                    ? 'Meow~ pate cá ngon xỉu! 🐟'
+                    : 'Tẹt măm măm~ đã quá! 🥫',
           };
           io.to(session.roomCode).emit('pet:animation', anim);
         }
@@ -514,7 +521,14 @@ export function registerSocketHandlers(io: Server): void {
           actionType: 'drink',
           byRole: session.role,
           itemEmoji: '💧',
-          speech: payload.petId === 'him' ? 'Ực ực! Mát quá 💧' : 'Chẹp chẹp! Đã khát 🫧',
+          speech:
+            payload.petId === 'him'
+              ? 'Ực ực! Mát quá 💧'
+              : payload.petId === 'xi'
+                ? 'Chẹp chẹp! Đã khát 🫧'
+                : payload.petId === 'sau'
+                  ? 'Meow~ nước mát rượi! 💧'
+                  : 'Tẹt liếm mép~ mát quá! 🫧',
         };
         io.to(session.roomCode).emit('pet:animation', anim);
         ack?.(result);

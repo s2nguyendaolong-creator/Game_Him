@@ -22,11 +22,14 @@ export interface PetCareItemDef {
 export const PET_CARE_CATALOG: Record<string, PetCareItemDef> = {
   food_kibble: { id: 'food_kibble', category: 'food', name: 'Hạt Dinh Dưỡng', price: 30000, hungerDelta: 25 },
   food_pate: { id: 'food_pate', category: 'food', name: 'Pate Cá Hồi Tươi', price: 75000, hungerDelta: 50, funDelta: 8 },
+  food_cat_tuna: { id: 'food_cat_tuna', category: 'food', name: 'Súp Thưởng Cá Ngừ Mèo', price: 95000, hungerDelta: 62, funDelta: 14 },
   food_wagyu: { id: 'food_wagyu', category: 'food', name: 'Thịt Bò Wagyu Sấy', price: 150000, hungerDelta: 85, funDelta: 15 },
   toy_ball: { id: 'toy_ball', category: 'toy', name: 'Bóng Nảy Pastel', price: 40000, funDelta: 28 },
+  toy_yarn: { id: 'toy_yarn', category: 'toy', name: 'Cuộn Len & Cần Câu Mèo', price: 65000, funDelta: 46, socialDelta: 6 },
   toy_bone: { id: 'toy_bone', category: 'toy', name: 'Xương Gặm Sạch Răng', price: 90000, funDelta: 52, hygieneDelta: 5 },
   toy_puzzle: { id: 'toy_puzzle', category: 'toy', name: 'Đồ Chơi Trí Tuệ', price: 160000, funDelta: 80, socialDelta: 10 },
   spa_bath: { id: 'spa_bath', category: 'spa', name: 'Tắm Sữa Tắm Hoa Cúc', price: 60000, hygieneDelta: 38 },
+  spa_brush: { id: 'spa_brush', category: 'spa', name: 'Chải Gỡ Rối Lông Dài', price: 85000, hygieneDelta: 55, funDelta: 12 },
   spa_groom: { id: 'spa_groom', category: 'spa', name: 'Cắt Tỉa Lông Tạo Kiểu', price: 130000, hygieneDelta: 72, funDelta: 15 },
   spa_royal: {
     id: 'spa_royal',
@@ -140,9 +143,15 @@ export function giveWaterToPet(
   const nextHygiene = Math.min(100, Number(pet.hygiene) + 4);
   const now = Date.now();
 
-  // Di chuyển bé lại gần khu bát nước bên trái phòng khách (x: 34..38, y: 69..73)
-  const bowlX = petId === 'him' ? 33 : 38;
-  const bowlY = petId === 'him' ? 68 : 71;
+  // Di chuyển bé lại gần khu bát nước bên trái phòng khách
+  const bowlPos: Record<PetId, { x: number; y: number }> = {
+    him: { x: 31, y: 68 },
+    xi: { x: 36, y: 71 },
+    sau: { x: 41, y: 69 },
+    tet: { x: 46, y: 72 },
+  };
+  const bowlX = bowlPos[petId].x;
+  const bowlY = bowlPos[petId].y;
 
   db.prepare(
     `UPDATE pets
@@ -223,10 +232,13 @@ export function careForPet(
   const nextSocial = Math.min(100, Number(pet.social_bond ?? 100) + (item.socialDelta || 0));
   const nextStatus = evaluateHealthStatus(status, nextSocial, nextHunger);
 
-  const bowlUpdate =
-    item.category === 'food'
-      ? { posX: petId === 'him' ? 32 : 37, posY: petId === 'him' ? 66 : 69 }
-      : null;
+  const foodPosMap: Record<PetId, { posX: number; posY: number }> = {
+    him: { posX: 30, posY: 66 },
+    xi: { posX: 35, posY: 69 },
+    sau: { posX: 40, posY: 67 },
+    tet: { posX: 45, posY: 70 },
+  };
+  const bowlUpdate = item.category === 'food' ? foodPosMap[petId] : null;
 
   if (bowlUpdate) {
     db.prepare(
@@ -436,24 +448,42 @@ export function simulatePetStress(roomCode: string, petId: PetId): { ok: boolean
   return { ok: true, status: nextStatus };
 }
 
+interface PetBuffInput {
+  hunger: number;
+  fun: number;
+  hygiene: number;
+  socialBond: number;
+  healthStatus: PetHealthStatus;
+}
+
 export function computeRoomPetBuffs(
-  pets: { him: { hunger: number; fun: number; hygiene: number; socialBond: number; healthStatus: PetHealthStatus }; xi: { hunger: number; fun: number; hygiene: number; socialBond: number; healthStatus: PetHealthStatus } },
+  pets: { him: PetBuffInput; xi: PetBuffInput; sau?: PetBuffInput; tet?: PetBuffInput },
   houseLevel: number
-): { antiTheftRate: number; luckScore: number } {
-  const avg = (p: { hunger: number; fun: number; hygiene: number; socialBond: number }) =>
-    (p.hunger + p.fun + p.hygiene + p.socialBond) / 4;
+): { antiTheftRate: number; luckScore: number; fourPetsBonusActive: boolean } {
+  const avg = (p: PetBuffInput) => (p.hunger + p.fun + p.hygiene + p.socialBond) / 4;
 
   const penalty = (s: PetHealthStatus) =>
     s === 'sick' ? 0.25 : s === 'anorexia' ? 0.55 : s === 'stressed' ? 0.78 : 1;
 
   const himEff = avg(pets.him) * penalty(pets.him.healthStatus);
   const xiEff = avg(pets.xi) * penalty(pets.xi.healthStatus);
+  const sauEff = pets.sau ? avg(pets.sau) * penalty(pets.sau.healthStatus) : himEff;
+  const tetEff = pets.tet ? avg(pets.tet) * penalty(pets.tet.healthStatus) : xiEff;
 
-  const antiTheftRate = Math.min(95, Math.round(himEff * 0.95));
+  const allFour = [pets.him, pets.xi, pets.sau, pets.tet].filter(Boolean) as PetBuffInput[];
+  const fourPetsBonusActive =
+    allFour.length === 4 &&
+    allFour.every((p) => p.healthStatus === 'healthy' && p.fun > 70);
+
+  const antiTheftRate = Math.min(98, Math.round((himEff * 0.65 + tetEff * 0.35) * 0.96 + (fourPetsBonusActive ? 4 : 0)));
   const houseBonus = houseLevel >= 4 ? 10 : 0;
-  const luckScore = Math.min(100, Math.round(himEff * 0.35 + xiEff * 0.65 + houseBonus));
+  const fourBonus = fourPetsBonusActive ? 10 : 0;
+  const luckScore = Math.min(
+    100,
+    Math.round(himEff * 0.22 + xiEff * 0.33 + sauEff * 0.25 + tetEff * 0.2 + houseBonus + fourBonus)
+  );
 
-  return { antiTheftRate, luckScore };
+  return { antiTheftRate, luckScore, fourPetsBonusActive };
 }
 
 export function checkAndSpawnLuckyEvent(roomCode: string, forceNow = false): LuckyEventState | null {

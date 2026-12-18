@@ -26,6 +26,14 @@ export const PET_CARE_ITEMS: PetCareItemUI[] = [
     effectText: '+50% No • +8% Vui',
   },
   {
+    id: 'food_cat_tuna',
+    category: 'food',
+    name: 'Súp Thưởng Cá Ngừ Mèo',
+    emoji: '🥫',
+    price: 95000,
+    effectText: '+62% No • +14% Vui (Mê tít cho Sâu & Tẹt!)',
+  },
+  {
     id: 'food_wagyu',
     category: 'food',
     name: 'Thịt Bò Wagyu Sấy',
@@ -41,6 +49,14 @@ export const PET_CARE_ITEMS: PetCareItemUI[] = [
     emoji: '🎾',
     price: 40000,
     effectText: '+28% Vui vẻ',
+  },
+  {
+    id: 'toy_yarn',
+    category: 'toy',
+    name: 'Cuộn Len & Cần Câu Mèo',
+    emoji: '🧶',
+    price: 65000,
+    effectText: '+46% Vui • +6% Gắn kết',
   },
   {
     id: 'toy_bone',
@@ -66,6 +82,14 @@ export const PET_CARE_ITEMS: PetCareItemUI[] = [
     emoji: '🫧',
     price: 60000,
     effectText: '+38% Sạch & Xinh',
+  },
+  {
+    id: 'spa_brush',
+    category: 'spa',
+    name: 'Chải Gỡ Rối Lông Dài',
+    emoji: '🪮',
+    price: 85000,
+    effectText: '+55% Sạch • +12% Vui (Chuẩn lông dài!)',
   },
   {
     id: 'spa_groom',

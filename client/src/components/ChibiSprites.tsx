@@ -601,3 +601,356 @@ export const XiPoodleSprite: React.FC<PetSpriteProps> = ({
     </svg>
   );
 };
+
+/**
+ * Mèo Sâu (Anh Lông Dài màu Xám Himalaya)
+ * - Thân lông dài trắng kem xù mềm mại
+ * - Mặt nạ, tai, 4 bàn chân và đuôi xù màu xám khói Himalaya đặc trưng
+ * - Đôi mắt tròn xanh dương long lanh
+ */
+export const SauCatSprite: React.FC<PetSpriteProps> = ({
+  size = 64,
+  facing = 'right',
+  mood = 'normal',
+  accessory = 'scarf',
+  className = '',
+}) => {
+  const uid = useId().replace(/:/g, '');
+  const flip = facing === 'left' ? 'scaleX(-1)' : 'none';
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 150 155"
+      className={className}
+      style={{ transform: flip }}
+      aria-label="Mèo Sâu Anh Lông Dài Xám Himalaya"
+    >
+      <defs>
+        <linearGradient id={`sau-body-${uid}`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#fbfaf8" />
+          <stop offset="65%" stopColor="#ebe8e2" />
+          <stop offset="100%" stopColor="#d6d1c8" />
+        </linearGradient>
+        <radialGradient id={`sau-point-${uid}`} cx="50%" cy="45%" r="58%">
+          <stop offset="0%" stopColor="#7a8494" />
+          <stop offset="70%" stopColor="#576070" />
+          <stop offset="100%" stopColor="#3e4654" />
+        </radialGradient>
+        <radialGradient id={`sau-eye-${uid}`} cx="45%" cy="40%" r="58%">
+          <stop offset="0%" stopColor="#7dd3fc" />
+          <stop offset="60%" stopColor="#2563eb" />
+          <stop offset="100%" stopColor="#1e3a8a" />
+        </radialGradient>
+      </defs>
+
+      {/* Bóng nền */}
+      <ellipse cx="75" cy="144" rx="40" ry="8" fill="#000" opacity="0.14" />
+
+      {/* Đuôi xù dài màu xám Himalaya cong vút */}
+      <path
+        d="M108 118 C132 114, 144 92, 134 70 C128 58, 114 64, 118 78 C122 92, 114 103, 102 106 Z"
+        fill={`url(#sau-point-${uid})`}
+        stroke="#272e3a"
+        strokeWidth="2.4"
+        strokeLinejoin="round"
+      />
+      <path d="M124 76 Q131 85 123 95" stroke="#cbd5e1" strokeWidth="1.5" fill="none" opacity="0.45" strokeLinecap="round" />
+
+      {/* Thân lông dài trắng kem bồng bềnh */}
+      <path
+        d="M44 94 C35 104, 34 128, 46 138 C58 144, 92 144, 104 138 C116 128, 115 104, 106 94 C96 86, 54 86, 44 94 Z"
+        fill={`url(#sau-body-${uid})`}
+        stroke="#272e3a"
+        strokeWidth="2.4"
+        strokeLinejoin="round"
+      />
+      {/* Bờm lông ngực xù mềm */}
+      <path
+        d="M52 94 Q60 108 68 102 Q75 112 82 102 Q90 108 98 94"
+        fill="#ffffff"
+        stroke="#cbd5e1"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+
+      {/* 4 bàn chân điểm màu xám khói Himalaya */}
+      <ellipse cx="55" cy="138" rx="11" ry="7.5" fill={`url(#sau-point-${uid})`} stroke="#272e3a" strokeWidth="2.2" />
+      <ellipse cx="95" cy="138" rx="11" ry="7.5" fill={`url(#sau-point-${uid})`} stroke="#272e3a" strokeWidth="2.2" />
+      <path d="M51 141 V137 M58 141 V137 M91 141 V137 M98 141 V137" stroke="#e2e8f0" strokeWidth="1.4" strokeLinecap="round" />
+
+      {/* Đôi tai tam giác phủ xám khói */}
+      <path
+        d="M39 54 L31 20 L62 35 Z"
+        fill={`url(#sau-point-${uid})`}
+        stroke="#272e3a"
+        strokeWidth="2.4"
+        strokeLinejoin="round"
+      />
+      <path d="M41 47 L37 29 L54 38 Z" fill="#fbcfe8" opacity="0.6" />
+      <path
+        d="M111 54 L119 20 L88 35 Z"
+        fill={`url(#sau-point-${uid})`}
+        stroke="#272e3a"
+        strokeWidth="2.4"
+        strokeLinejoin="round"
+      />
+      <path d="M109 47 L113 29 L96 38 Z" fill="#fbcfe8" opacity="0.6" />
+
+      {/* Đầu tròn to xù lông trắng kem */}
+      <path
+        d="M32 68 C30 42, 48 28, 75 28 C102 28, 120 42, 118 68 C122 82, 108 96, 75 97 C42 96, 28 82, 32 68 Z"
+        fill={`url(#sau-body-${uid})`}
+        stroke="#272e3a"
+        strokeWidth="2.5"
+        strokeLinejoin="round"
+      />
+
+      {/* Mặt nạ xám Himalaya đặc trưng ở trung tâm khuôn mặt */}
+      <ellipse cx="75" cy="69" rx="28" ry="20" fill={`url(#sau-point-${uid})`} opacity="0.88" />
+
+      {/* Mắt xanh dương Himalaya hoặc biểu cảm */}
+      {mood === 'sleep' ? (
+        <g>
+          <path d="M52 66 Q59 72 66 66" stroke="#f8fafc" strokeWidth="2.4" fill="none" strokeLinecap="round" />
+          <path d="M84 66 Q91 72 98 66" stroke="#f8fafc" strokeWidth="2.4" fill="none" strokeLinecap="round" />
+        </g>
+      ) : mood === 'happy' ? (
+        <g>
+          <path d="M52 67 Q59 58 66 67" stroke="#f8fafc" strokeWidth="2.5" fill="none" strokeLinecap="round" />
+          <path d="M84 67 Q91 58 98 67" stroke="#f8fafc" strokeWidth="2.5" fill="none" strokeLinecap="round" />
+          <ellipse cx="50" cy="75" rx="5.5" ry="3.2" fill="#fda4af" opacity="0.72" />
+          <ellipse cx="100" cy="75" rx="5.5" ry="3.2" fill="#fda4af" opacity="0.72" />
+        </g>
+      ) : (
+        <g>
+          <circle cx="59" cy="65" r="8.2" fill={`url(#sau-eye-${uid})`} stroke="#1e293b" strokeWidth="1.6" />
+          <circle cx="91" cy="65" r="8.2" fill={`url(#sau-eye-${uid})`} stroke="#1e293b" strokeWidth="1.6" />
+          <circle cx="59" cy="65" r="4" fill="#0f172a" />
+          <circle cx="91" cy="65" r="4" fill="#0f172a" />
+          <circle cx="56.5" cy="62" r="2.6" fill="#ffffff" />
+          <circle cx="88.5" cy="62" r="2.6" fill="#ffffff" />
+          <circle cx="61.5" cy="67.5" r="1.2" fill="#ffffff" opacity="0.85" />
+          <circle cx="93.5" cy="67.5" r="1.2" fill="#ffffff" opacity="0.85" />
+        </g>
+      )}
+
+      {/* Mũi tam giác hồng xám + râu mèo */}
+      <polygon points="71,72 79,72 75,77" fill="#334155" />
+      {mood === 'sick' ? (
+        <g>
+          <path d="M68 83 Q75 79 82 83" stroke="#e2e8f0" strokeWidth="1.8" fill="none" strokeLinecap="round" />
+          <line x1="80" y1="81" x2="100" y2="75" stroke="#ffffff" strokeWidth="3.5" strokeLinecap="round" />
+          <line x1="80" y1="81" x2="100" y2="75" stroke="#ef4444" strokeWidth="1.6" strokeLinecap="round" />
+        </g>
+      ) : (
+        <path d="M75 77 V80 M68 82 Q72 86 75 80 Q78 86 82 82" stroke="#f1f5f9" strokeWidth="1.9" fill="none" strokeLinecap="round" />
+      )}
+      <path d="M34 71 L46 73 M33 78 L46 77 M116 71 L104 73 M117 78 L104 77" stroke="#64748b" strokeWidth="1.4" strokeLinecap="round" />
+
+      {/* Phụ kiện thời trang */}
+      {accessory === 'bell' && (
+        <g>
+          <path d="M52 94 Q75 103 98 94" stroke="#38bdf8" strokeWidth="4.5" fill="none" strokeLinecap="round" />
+          <circle cx="75" cy="102" r="5.5" fill="#fde047" stroke="#78350f" strokeWidth="1.6" />
+        </g>
+      )}
+      {accessory === 'scarf' && (
+        <g>
+          <path d="M50 93 Q75 104 100 93" stroke="#0ea5e9" strokeWidth="7.5" fill="none" strokeLinecap="round" />
+          <path d="M84 98 L93 116 L83 118 L77 101 Z" fill="#38bdf8" stroke="#0369a1" strokeWidth="1.4" />
+        </g>
+      )}
+      {accessory === 'bow' && (
+        <g transform="translate(97, 30) rotate(18)">
+          <ellipse cx="-8" cy="0" rx="8" ry="5.5" fill="#f472b6" stroke="#831843" strokeWidth="1.5" />
+          <ellipse cx="8" cy="0" rx="8" ry="5.5" fill="#f472b6" stroke="#831843" strokeWidth="1.5" />
+          <circle cx="0" cy="0" r="3.6" fill="#fbcfe8" stroke="#831843" strokeWidth="1.4" />
+        </g>
+      )}
+      {accessory === 'crown' && (
+        <path d="M60 28 L63 14 L71 22 L75 12 L79 22 L87 14 L90 28 Z" fill="#facc15" stroke="#854d0e" strokeWidth="1.8" strokeLinejoin="round" />
+      )}
+      {accessory === 'noel' && (
+        <g>
+          <path d="M52 32 Q75 4 98 32 Z" fill="#ef4444" stroke="#7f1d1d" strokeWidth="1.8" />
+          <rect x="50" y="29" width="50" height="8" rx="4" fill="#ffffff" stroke="#cbd5e1" strokeWidth="1.2" />
+          <circle cx="75" cy="9" r="5.5" fill="#ffffff" stroke="#cbd5e1" strokeWidth="1.2" />
+        </g>
+      )}
+      {mood === 'sleep' && (
+        <text x="114" y="34" fontSize="15" fontWeight="900" fill="#818cf8">Zzz</text>
+      )}
+    </svg>
+  );
+};
+
+/**
+ * Mèo Tẹt (Mèo Ba Tư màu Xám Đen)
+ * - Bộ lông Ba Tư dài siêu xù màu xám than / xám đen mượt mà
+ * - Khuôn mặt tẹt siêu cưng, má phúng phính, mũi tẹt nằm giữa hai mắt
+ * - Đôi mắt tròn to màu vàng hổ phách nổi bật
+ */
+export const TetCatSprite: React.FC<PetSpriteProps> = ({
+  size = 64,
+  facing = 'left',
+  mood = 'normal',
+  accessory = 'crown',
+  className = '',
+}) => {
+  const uid = useId().replace(/:/g, '');
+  const flip = facing === 'left' ? 'scaleX(-1)' : 'none';
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 150 155"
+      className={className}
+      style={{ transform: flip }}
+      aria-label="Mèo Tẹt Ba Tư Xám Đen"
+    >
+      <defs>
+        <radialGradient id={`tet-fur-${uid}`} cx="50%" cy="38%" r="65%">
+          <stop offset="0%" stopColor="#525866" />
+          <stop offset="55%" stopColor="#353a45" />
+          <stop offset="100%" stopColor="#1e222b" />
+        </radialGradient>
+        <radialGradient id={`tet-eye-${uid}`} cx="45%" cy="40%" r="58%">
+          <stop offset="0%" stopColor="#fef08a" />
+          <stop offset="60%" stopColor="#f59e0b" />
+          <stop offset="100%" stopColor="#b45309" />
+        </radialGradient>
+      </defs>
+
+      {/* Bóng nền */}
+      <ellipse cx="75" cy="144" rx="42" ry="8" fill="#000" opacity="0.16" />
+
+      {/* Đuôi Ba Tư siêu xù bông xám đen */}
+      <path
+        d="M108 118 C134 115, 144 96, 134 78 C126 66, 112 72, 116 86 C120 96, 112 104, 102 108 Z"
+        fill={`url(#tet-fur-${uid})`}
+        stroke="#111318"
+        strokeWidth="2.5"
+        strokeLinejoin="round"
+      />
+
+      {/* Thân tròn mập siêu xù lông Ba Tư */}
+      <path
+        d="M38 96 C29 108, 30 130, 44 139 C58 145, 92 145, 106 139 C120 130, 121 108, 112 96 C100 86, 50 86, 38 96 Z"
+        fill={`url(#tet-fur-${uid})`}
+        stroke="#111318"
+        strokeWidth="2.5"
+        strokeLinejoin="round"
+      />
+      {/* Bờm lông xù trước ngực ánh xám khói */}
+      <path
+        d="M48 95 Q58 110 67 103 Q75 113 83 103 Q92 110 102 95"
+        fill="#474e5c"
+        stroke="#64748b"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
+
+      {/* 2 chân trước mũm mĩm */}
+      <ellipse cx="55" cy="138" rx="12" ry="7.5" fill="#272b35" stroke="#111318" strokeWidth="2.2" />
+      <ellipse cx="95" cy="138" rx="12" ry="7.5" fill="#272b35" stroke="#111318" strokeWidth="2.2" />
+      <path d="M51 141 V137 M58 141 V137 M91 141 V137 M98 141 V137" stroke="#94a3b8" strokeWidth="1.4" strokeLinecap="round" />
+
+      {/* Đôi tai nhỏ tròn thấp đặc trưng của Mèo Ba Tư */}
+      <path d="M38 56 C30 38, 40 28, 56 38 Z" fill={`url(#tet-fur-${uid})`} stroke="#111318" strokeWidth="2.4" strokeLinejoin="round" />
+      <path d="M112 56 C120 38, 110 28, 94 38 Z" fill={`url(#tet-fur-${uid})`} stroke="#111318" strokeWidth="2.4" strokeLinejoin="round" />
+
+      {/* Đầu Ba Tư siêu tròn, má xù phúng phính */}
+      <path
+        d="M27 70 C24 44, 44 30, 75 30 C106 30, 126 44, 123 70 C128 84, 112 99, 75 99 C38 99, 22 84, 27 70 Z"
+        fill={`url(#tet-fur-${uid})`}
+        stroke="#111318"
+        strokeWidth="2.6"
+        strokeLinejoin="round"
+      />
+      {/* Điểm nhấn sợi lông xù hai bên má */}
+      <path
+        d="M34 62 Q40 57 44 63 M106 63 Q110 57 116 62 M54 42 Q64 37 74 41"
+        stroke="#94a3b8"
+        strokeWidth="1.5"
+        fill="none"
+        opacity="0.45"
+        strokeLinecap="round"
+      />
+
+      {/* Mắt tròn to vàng hổ phách (cách nhau rộng kiểu mặt tẹt Ba Tư!) */}
+      {mood === 'sleep' ? (
+        <g>
+          <path d="M46 69 Q54 75 62 69" stroke="#fde68a" strokeWidth="2.5" fill="none" strokeLinecap="round" />
+          <path d="M88 69 Q96 75 104 69" stroke="#fde68a" strokeWidth="2.5" fill="none" strokeLinecap="round" />
+        </g>
+      ) : mood === 'happy' ? (
+        <g>
+          <path d="M46 70 Q54 60 62 70" stroke="#fde68a" strokeWidth="2.6" fill="none" strokeLinecap="round" />
+          <path d="M88 70 Q96 60 104 70" stroke="#fde68a" strokeWidth="2.6" fill="none" strokeLinecap="round" />
+          <ellipse cx="45" cy="78" rx="6" ry="3.4" fill="#fda4af" opacity="0.65" />
+          <ellipse cx="105" cy="78" rx="6" ry="3.4" fill="#fda4af" opacity="0.65" />
+        </g>
+      ) : (
+        <g>
+          <circle cx="55" cy="68" r="9.5" fill={`url(#tet-eye-${uid})`} stroke="#111318" strokeWidth="1.8" />
+          <circle cx="95" cy="68" r="9.5" fill={`url(#tet-eye-${uid})`} stroke="#111318" strokeWidth="1.8" />
+          <circle cx="55" cy="68" r="4.6" fill="#09090b" />
+          <circle cx="95" cy="68" r="4.6" fill="#09090b" />
+          <circle cx="52" cy="64.5" r="2.8" fill="#ffffff" />
+          <circle cx="92" cy="64.5" r="2.8" fill="#ffffff" />
+          <circle cx="57.5" cy="70.8" r="1.3" fill="#ffffff" opacity="0.85" />
+          <circle cx="97.5" cy="70.8" r="1.3" fill="#ffffff" opacity="0.85" />
+        </g>
+      )}
+
+      {/* Mũi tẹt nằm cao ngay giữa 2 mắt + miệng xệ dễ thương đặc trưng Ba Tư! */}
+      <ellipse cx="75" cy="70" rx="5.2" ry="3.2" fill="#111318" />
+      <ellipse cx="73.8" cy="69" rx="1.6" ry="0.9" fill="#94a3b8" opacity="0.5" />
+      {mood === 'sick' ? (
+        <g>
+          <path d="M67 82 Q75 77 83 82" stroke="#cbd5e1" strokeWidth="1.9" fill="none" strokeLinecap="round" />
+          <line x1="80" y1="80" x2="100" y2="74" stroke="#ffffff" strokeWidth="3.5" strokeLinecap="round" />
+          <line x1="80" y1="80" x2="100" y2="74" stroke="#ef4444" strokeWidth="1.6" strokeLinecap="round" />
+        </g>
+      ) : (
+        <path d="M75 73 V76 M66 80 Q71 75 75 78 Q79 75 84 80" stroke="#e2e8f0" strokeWidth="2" fill="none" strokeLinecap="round" />
+      )}
+      <path d="M30 74 L44 75 M29 81 L44 79 M120 74 L106 75 M121 81 L106 79" stroke="#cbd5e1" strokeWidth="1.4" strokeLinecap="round" opacity="0.7" />
+
+      {/* Phụ kiện thời trang */}
+      {accessory === 'bell' && (
+        <g>
+          <path d="M52 95 Q75 104 98 95" stroke="#f59e0b" strokeWidth="4.5" fill="none" strokeLinecap="round" />
+          <circle cx="75" cy="103" r="5.5" fill="#fde047" stroke="#78350f" strokeWidth="1.6" />
+        </g>
+      )}
+      {accessory === 'scarf' && (
+        <g>
+          <path d="M50 94 Q75 105 100 94" stroke="#e11d48" strokeWidth="7.5" fill="none" strokeLinecap="round" />
+          <path d="M84 99 L93 117 L83 119 L77 102 Z" fill="#f43f5e" stroke="#881337" strokeWidth="1.4" />
+        </g>
+      )}
+      {accessory === 'bow' && (
+        <g transform="translate(99, 32) rotate(18)">
+          <ellipse cx="-8" cy="0" rx="8" ry="5.5" fill="#f472b6" stroke="#831843" strokeWidth="1.5" />
+          <ellipse cx="8" cy="0" rx="8" ry="5.5" fill="#f472b6" stroke="#831843" strokeWidth="1.5" />
+          <circle cx="0" cy="0" r="3.6" fill="#fbcfe8" stroke="#831843" strokeWidth="1.4" />
+        </g>
+      )}
+      {accessory === 'crown' && (
+        <path d="M60 30 L63 16 L71 24 L75 14 L79 24 L87 16 L90 30 Z" fill="#facc15" stroke="#854d0e" strokeWidth="1.8" strokeLinejoin="round" />
+      )}
+      {accessory === 'noel' && (
+        <g>
+          <path d="M52 34 Q75 6 98 34 Z" fill="#ef4444" stroke="#7f1d1d" strokeWidth="1.8" />
+          <rect x="50" y="31" width="50" height="8" rx="4" fill="#ffffff" stroke="#cbd5e1" strokeWidth="1.2" />
+          <circle cx="75" cy="11" r="5.5" fill="#ffffff" stroke="#cbd5e1" strokeWidth="1.2" />
+        </g>
+      )}
+      {mood === 'sleep' && (
+        <text x="114" y="34" fontSize="15" fontWeight="900" fill="#818cf8">Zzz</text>
+      )}
+    </svg>
+  );
+};

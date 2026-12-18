@@ -9,7 +9,7 @@ import {
   type PetAccessoryId,
 } from '../services/petAccessories';
 import { sound } from '../services/sound';
-import { HimCorgiSprite, XiPoodleSprite } from './ChibiSprites';
+import { HimCorgiSprite, SauCatSprite, TetCatSprite, XiPoodleSprite } from './ChibiSprites';
 
 interface PetCarePanelProps {
   room: RoomState;
@@ -77,52 +77,72 @@ export const PetCarePanel: React.FC<PetCarePanelProps> = ({
 
   return (
     <div className="flex-1 overflow-y-auto p-3.5 space-y-3 bg-[#f8efe2]">
-      {/* Tổng quan Buff Chống trộm & May mắn 12h */}
+      {/* Tổng quan Buff Chống trộm & May mắn 12h + Buff Tứ Quý */}
       <div className="grid grid-cols-2 gap-2">
         <div className="bg-[#fffaf2] rounded-2xl p-2.5 border-2 border-[#e4cfba] flex items-center gap-2">
           <ShieldCheck className="w-6 h-6 text-[#69a165] shrink-0" />
           <div>
-            <div className="text-[10px] font-bold text-[#8a6f5e]">Chống trộm (Hĩm)</div>
+            <div className="text-[10px] font-bold text-[#8a6f5e]">Chống trộm (Hĩm & Tẹt)</div>
             <div className="text-sm font-black text-[#4f7d4c]">{room.antiTheftRate}% hiệu quả</div>
           </div>
         </div>
         <div className="bg-[#fffaf2] rounded-2xl p-2.5 border-2 border-[#e4cfba] flex items-center gap-2">
           <Sparkles className="w-6 h-6 text-[#d98296] shrink-0" />
           <div>
-            <div className="text-[10px] font-bold text-[#8a6f5e]">Vận may 12h (Xí)</div>
+            <div className="text-[10px] font-bold text-[#8a6f5e]">Vận may 12h (4 bé)</div>
             <div className="text-sm font-black text-[#b5556c]">{room.luckScore}% may mắn</div>
           </div>
         </div>
       </div>
 
-      {/* Chọn bé Hĩm hoặc bé Xí */}
+      {room.fourPetsBonusActive && (
+        <div className="px-3 py-2 rounded-2xl bg-gradient-to-r from-amber-100 via-rose-100 to-sky-100 border border-amber-300 text-[11px] font-black text-amber-950 flex items-center justify-between gap-2">
+          <span>✨ Buff Tứ Quý Đủ Đầy (Hĩm + Xí + Sâu + Tẹt khỏe & vui &gt;70%)</span>
+          <span className="px-2 py-0.5 rounded-full bg-white/80 text-emerald-700 shrink-0">+10% Lộc!</span>
+        </div>
+      )}
+
+      {/* Chọn 1 trong 4 thú cưng: Hĩm, Xí, Sâu, Tẹt */}
       <div className="grid grid-cols-2 gap-2">
-        {(['him', 'xi'] as PetId[]).map((id) => {
+        {(['him', 'xi', 'sau', 'tet'] as PetId[]).map((id) => {
           const p = room.pets[id];
+          if (!p) return null;
           const active = selectedPet === id;
+          const subtitle =
+            id === 'him'
+              ? 'Corgi • Canh nhà'
+              : id === 'xi'
+                ? 'Poodle • Hút lộc'
+                : id === 'sau'
+                  ? 'Himalaya • Nghịch ngợm'
+                  : 'Ba Tư • Sang chảnh';
           return (
             <button
               key={id}
               type="button"
               onClick={() => setSelectedPet(id)}
-              className={`p-2.5 rounded-2xl border-2 flex items-center gap-2 transition ${
+              className={`p-2 rounded-2xl border-2 flex items-center gap-2 transition ${
                 active
                   ? 'bg-[#fffaf2] border-[#d69f74] shadow-sm'
                   : 'bg-[#f4e7d7] border-[#e6d5c1] opacity-80'
               }`}
             >
               {id === 'him' ? (
-                <HimCorgiSprite size={46} accessory={p.accessory || petAcc.him} />
+                <HimCorgiSprite size={44} accessory={p.accessory || petAcc.him} />
+              ) : id === 'xi' ? (
+                <XiPoodleSprite size={42} accessory={p.accessory || petAcc.xi} />
+              ) : id === 'sau' ? (
+                <SauCatSprite size={44} accessory={p.accessory || petAcc.sau} />
               ) : (
-                <XiPoodleSprite size={44} accessory={p.accessory || petAcc.xi} />
+                <TetCatSprite size={44} accessory={p.accessory || petAcc.tet} />
               )}
               <div className="text-left min-w-0">
-                <div className="text-sm font-black text-[#5c4538]">{p.name}</div>
-                <div className="text-[10px] font-extrabold text-[#8c705f] truncate">
-                  {id === 'him' ? 'Corgi • Canh nhà' : 'Poodle • Hút lộc'}
+                <div className="text-xs font-black text-[#5c4538]">{p.name}</div>
+                <div className="text-[9.5px] font-extrabold text-[#8c705f] truncate">
+                  {subtitle}
                 </div>
                 {p.healthStatus !== 'healthy' && (
-                  <span className="inline-block mt-0.5 text-[9px] font-black px-1.5 py-0.2 rounded-full bg-red-100 text-red-700">
+                  <span className="inline-block mt-0.5 text-[8.5px] font-black px-1.5 py-0.2 rounded-full bg-red-100 text-red-700">
                     {STATUS_BADGE[p.healthStatus].label}
                   </span>
                 )}

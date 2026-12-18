@@ -426,17 +426,25 @@ class SoundEngine {
     this.playTone(freq, 0.09, 'triangle', 0.075, 0, freq * 1.12);
   }
 
-  playBark(pet: 'him' | 'xi' = 'him') {
+  playBark(pet: 'him' | 'xi' | 'sau' | 'tet' = 'him') {
     if (pet === 'him') {
       // Hĩm (Corgi): Gâu gâu ấm áp vui vẻ
       this.playTone(340, 0.09, 'triangle', 0.09, 0, 520);
       this.playTone(480, 0.08, 'triangle', 0.07, 0.06, 290);
       this.playTone(360, 0.09, 'triangle', 0.08, 0.19, 540);
-    } else {
+    } else if (pet === 'xi') {
       // Xí (Teacup Poodle): Ẳng ẳng cao, lanh lảnh dễ thương
       this.playTone(580, 0.07, 'sine', 0.08, 0, 860);
       this.playTone(780, 0.06, 'sine', 0.06, 0.05, 520);
       this.playTone(620, 0.07, 'sine', 0.08, 0.16, 920);
+    } else if (pet === 'sau') {
+      // Mèo Sâu (Anh Lông Dài Himalaya): Tiếng Meow~ thanh ngọt, luyến lên xuống
+      this.playTone(540, 0.13, 'sine', 0.08, 0, 820);
+      this.playTone(820, 0.18, 'sine', 0.07, 0.11, 560);
+    } else {
+      // Mèo Tẹt (Ba Tư Xám Đen): Tiếng Meow~ trầm ấm, nũng nịu sang chảnh
+      this.playTone(430, 0.14, 'triangle', 0.08, 0, 660);
+      this.playTone(660, 0.2, 'sine', 0.07, 0.12, 420);
     }
   }
 

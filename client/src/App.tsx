@@ -187,8 +187,8 @@ export default function App() {
       }
     );
 
-    socket.on('pets:updated', (pets: { him: PetState; xi: PetState }) => {
-      setRoom((prev) => (prev ? { ...prev, pets } : prev));
+    socket.on('pets:updated', (pets: RoomState['pets']) => {
+      setRoom((prev) => (prev ? { ...prev, pets: { ...prev.pets, ...pets } } : prev));
     });
 
     socket.on('pet:patted', (data: { pet: PetState; byRole: CharacterRole }) => {
@@ -206,7 +206,11 @@ export default function App() {
       const lines =
         data.pet.id === 'him'
           ? ['Gâu gâu! Đã quá 🐾', 'Mông tròn vẫy vẫy! 💛', 'Hĩm canh nhà nè! 🛡️']
-          : ['Ẳng ẳng! Yêu quá 🖤', 'Xí mang lộc tới nè! ✨', 'Hí hí, thích quá! 🎀'];
+          : data.pet.id === 'xi'
+            ? ['Ẳng ẳng! Yêu quá 🖤', 'Xí mang lộc tới nè! ✨', 'Hí hí, thích quá! 🎀']
+            : data.pet.id === 'sau'
+              ? ['Meow~ Sâu chạy trước nha! 💨', 'Vồ hụt cuộn len rồi! 🧶', 'Lông Himalaya mượt chưa! ✨']
+              : ['Tẹt mặt tẹt giận rồi đó! 😾', 'Meow~ gãi cằm nữa đi! 💛', 'Tẹt Ba Tư sang chảnh nè! 👑'];
       const picked = lines[Math.floor(Math.random() * lines.length)];
       setPetSpeech((prev) => ({ ...prev, [data.pet.id]: picked }));
       window.setTimeout(() => {
